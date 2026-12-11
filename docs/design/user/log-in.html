@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log In</title>
+<!-- UniSpace design reference: Log In (1440x900). Visual reference only, not production code. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F4F7FC}
+a{color:#1D5FD1;text-decoration:none;font-weight:600}a:hover{color:#16205A}
+input{border:0;outline:0;flex:1;font:inherit;color:#0F172A;background:transparent;min-width:0}
+input::placeholder{color:#64708A}
+</style>
+</head>
+<body>
+<div style="min-height: 900px; display: flex; flex-direction: column; background: #F4F7FC">
+  <header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 18px 40px; background: #FFFFFF; border-bottom: 1px solid #E2E8F3">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <div style="width: 40px; height: 40px; border-radius: 10px; background: #16205A; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"></path><path d="M6 12v5c3 2 9 2 12 0v-5"></path></svg></div>
+      <div><div style="font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-weight: 800; font-size: 20px; color: #16205A; line-height: 1.1">UniSpace</div><div style="font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #1D5FD1">CAMPUS NETWORK</div></div>
+    </div>
+    <nav style="display: flex; align-items: center; gap: 28px; font-size: 15px"><a href="#" style="color: #3B4459; font-weight: 500">Help Center</a><a href="Main.dc.html">Create Account</a></nav>
+  </header>
+  <main style="flex: 1; display: flex; flex-wrap: wrap; gap: 56px; align-items: center; justify-content: center; max-width: 1200px; width: 100%; margin: 0 auto; padding: 56px 40px; box-sizing: border-box">
+    <section style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+      <h1 style="margin: 0; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 50px; line-height: 1.08; font-weight: 800; color: #16205A">Welcome back.<br><span style="color: #1D5FD1">Continue your journey.</span></h1>
+      <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3B4459; max-width: 500px">Your tutoring sessions, freelance orders and barter pacts are waiting for you.</p>
+      <div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px; background: #FFFFFF; border: 1px solid #E2E8F3; border-radius: 14px; max-width: 500px">
+        <div style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #E6EEFC; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D5FD1" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6"></path></svg></div>
+        <div><div style="font-weight: 700; font-size: 15px">Your university, detected for you</div><div style="font-size: 14px; color: #5B6478; margin-top: 2px">UniSpace detects your university from your university email, so you only see students from your own campus.</div></div>
+      </div>
+    </section>
+    <section style="flex: 0 1 460px; min-width: 0; background: #FFFFFF; border: 1px solid #E2E8F3; border-radius: 18px; padding: 40px; box-sizing: border-box; box-shadow: 0 12px 32px rgba(22,32,90,.08); display: flex; flex-direction: column; gap: 20px">
+      <div><h2 style="margin: 0; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 28px; font-weight: 800; color: #16205A">Log in to UniSpace</h2><p style="margin: 6px 0 0; font-size: 15px; color: #5B6478">Use your university email and password.</p></div>
+      <div><label for="l-email" style="display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px">University email</label><div style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid #D5DCEA; border-radius: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64708A" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg><input id="l-email" placeholder="yourname@uog.edu.pk"></div></div>
+      <div><label for="l-pw" style="display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px">Password</label><div style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid #D5DCEA; border-radius: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64708A" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg><input id="l-pw" type="password" placeholder="Enter your password"><button aria-label="Show password" style="border: 0; background: none; padding: 4px; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64708A" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div></div>
+      <div style="text-align: right; margin-top: -6px"><a href="ForgotEmail.dc.html" style="font-size: 14px">Forgot password?</a></div>
+      <a href="Overview.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 10px; background: #16205A; color: #FFFFFF; font-size: 16px; font-weight: 600">Log In<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+      <p style="margin: 0; text-align: center; font-size: 14px; color: #5B6478">New to UniSpace? <a href="Main.dc.html">Create Account</a></p>
+    </section>
+  </main>
+  <footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 20px 40px; background: #FFFFFF; border-top: 1px solid #E2E8F3; font-size: 13px; color: #5B6478">
+    <span>© 2026 UniSpace. Campus network for verified university students.</span>
+    <span style="display: flex; gap: 24px"><a href="#" style="color: #3B4459; font-weight: 500">Privacy Policy</a><a href="#" style="color: #3B4459; font-weight: 500">Terms of Service</a></span>
+  </footer>
+</div>
+</body></html>

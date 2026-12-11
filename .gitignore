@@ -1,0 +1,17 @@
+node_modules/
+.next/
+dist/
+coverage/
+
+# secrets (commit only .env.example)
+.env
+.env.*
+!.env.example
+
+# personal Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

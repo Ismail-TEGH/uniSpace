@@ -1,0 +1,54 @@
+/* UniSpace design tokens for Tailwind CSS v4.
+   Copy this @theme block into frontend/app/globals.css below `@import "tailwindcss";`.
+   It gives classes such as bg-navy, text-slate-500, border-line, rounded-card, shadow-raised.
+   Source and meaning of each value: docs/design/design-system.md */
+
+@theme {
+  /* Fonts: set the CSS variables with next/font/google in app/layout.js */
+  --font-sans: var(--font-inter), Inter, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), "Plus Jakarta Sans", Inter, sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+
+  /* Brand */
+  --color-navy: #16205A;
+  --color-navy-950: #0E1430;
+  --color-navy-900: #161E42;
+  --color-navy-800: #1B2350;
+  --color-navy-line: #232B52;
+  --color-blue: #1D5FD1;
+  --color-blue-strong: #1D4FB0;
+  --color-blue-soft: #E6EEFC;
+  --color-blue-tint: #EEF3FD;
+
+  /* Text */
+  --color-ink: #0F172A;
+  --color-slate-700: #3B4459;
+  --color-slate-500: #5B6478;
+  --color-slate-400: #64708A;
+  --color-slate-300: #94A0B8;
+
+  /* Surfaces and lines */
+  --color-page: #F4F7FC;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F8FAFE;
+  --color-chip: #EEF1F6;
+  --color-line: #E2E8F3;
+  --color-line-strong: #D5DCEA;
+
+  /* Status */
+  --color-success: #0B6B47;
+  --color-success-soft: #E3F6EE;
+  --color-warning: #8A5300;
+  --color-warning-icon: #C27C0E;
+  --color-warning-soft: #FFF4E0;
+  --color-danger: #A11D24;
+  --color-danger-strong: #C0262D;
+  --color-danger-line: #F4C7C9;
+  --color-danger-soft: #FDECEC;
+
+  /* Shape */
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-auth: 18px;
+  --shadow-raised: 0 12px 32px rgba(22, 32, 90, 0.08);
+}
