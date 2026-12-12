@@ -1,0 +1,14 @@
+// No models yet. UC-01 adds the first ones (we ask before any schema change).
+// The connection URL is not here: Prisma 7 reads it from prisma.config.js (migrations)
+// and from the driver adapter in src/db/index.js (queries).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}

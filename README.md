@@ -2,7 +2,7 @@
 
 A university-isolated marketplace for peer tutoring, freelance services and barter pacts. Final Year Project, BSSE 2023–2027, University of Gujrat.
 
-Stack: Next.js + Tailwind (frontend), Express + Prisma (backend), PostgreSQL on Neon, built with Claude Code.
+Stack: Next.js + Tailwind (frontend), Express + Prisma in ES modules (backend), Vitest + Supertest (tests), PostgreSQL on Neon, built with Claude Code.
 
 ## For teammates: how to follow along
 | Read | To learn |
@@ -61,7 +61,7 @@ git checkout -b feat/UC-01-registration
 push → open PR → a teammate reviews → merge → /clear
 ```
 
-Task 0 comes first: scaffold `frontend/` and `backend/`. Open Claude Code in Plan Mode (Shift+Tab) and ask: "Plan Task 0 from PROGRESS.md."
+Task 0 comes first: scaffold `frontend/` and `backend/` (built on branch `chore/task-0-setup`). Then create your own `backend/.env` (Neon dev branch) and `backend/.env.test` (Neon test branch), using the names in `backend/.env.example`; Claude never reads or writes them.
 
 ## What the hooks do
 | Hook | When | What |

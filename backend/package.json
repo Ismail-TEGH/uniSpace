@@ -1,0 +1,30 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "UniSpace backend (Express + Prisma)",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "format": "prettier --write .",
+    "postinstall": "prisma generate",
+    "migrate:test": "node --env-file=.env.test node_modules/prisma/build/index.js migrate deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2",
+    "prisma": "7.10.1",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -7,13 +7,13 @@ Built by one team member with Claude Code. The team learns from specs, PRs and `
 
 ## Stack (fixed; do not add libraries without asking)
 - **Frontend** `frontend/`: Next.js App Router, JavaScript (no TypeScript), Tailwind CSS v4. Deployed on Vercel.
-- **Backend** `backend/`: Node.js, Express, Prisma, CommonJS (`require`). Deployed on Render.
+- **Backend** `backend/`: Node.js, Express, Prisma, ES modules (`import`/`export`, `.js` in relative imports). Deployed on Render.
 - **Database**: PostgreSQL on Neon (free tier).
 - **Services**: Nodemailer (Gmail SMTP), Safepay sandbox, Cloudflare R2 (S3 SDK, presigned URLs), Agora Web SDK, AssemblyAI, node-cron.
-- **Tests**: Jest + Supertest in `backend/`.
+- **Tests**: Vitest + Supertest in `backend/`.
 
 ## Commands
-- Backend: `cd backend && npm run dev`, `npm test`, `npx prisma migrate dev`, `npx prisma generate`
+- Backend: `cd backend && npm run dev`, `npm test`, `npm run migrate:test` (apply migrations to the Neon test branch), `npx prisma migrate dev`, `npx prisma generate`
 - Frontend: `cd frontend && npm run dev`, `npm run lint`
 
 ## Where things are (read only what the task needs)
@@ -34,6 +34,7 @@ Build order: Build 1 → Build 2 → Build 3 (see `PROGRESS.md`). One use case p
 ## Rules that always apply
 - Teach while building: follow `.claude/rules/mentorship.md`.
 - One task at a time. Don't build beyond the current spec task.
+- Create only the files the current task needs. No extra helper, config or wrapper files without asking.
 - Ask before adding a package, changing the Prisma schema, or writing a migration.
 - Never hide or swallow an error. Explain it and the fix.
 - Secrets live only in `.env` files (never committed, never read). Use `.env.example` for names.
