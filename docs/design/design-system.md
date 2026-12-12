@@ -10,7 +10,7 @@ These values come from the 101 user screens in `docs/design/user/`, picked by ho
 | Body, UI, forms, tables | Inter | 400, 500, 600, 700 |
 | IDs, codes (TXN-…, OTP) | ui-monospace | 500 |
 
-Load both with `next/font/google` in `app/layout.js`.
+Load both with `next/font/google` in `src/app/layout.js`.
 
 ## Colours
 

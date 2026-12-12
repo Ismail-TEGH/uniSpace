@@ -15,3 +15,6 @@ CLAUDE.local.md
 # OS
 .DS_Store
 Thumbs.db
+
+# generated Prisma client: made by `prisma generate` (also on npm install), never edit it
+backend/src/generated/

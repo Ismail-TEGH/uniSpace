@@ -1,10 +1,10 @@
 /* UniSpace design tokens for Tailwind CSS v4.
-   Copy this @theme block into frontend/app/globals.css below `@import "tailwindcss";`.
+   Copy this @theme block into frontend/src/app/globals.css below `@import "tailwindcss";`.
    It gives classes such as bg-navy, text-slate-500, border-line, rounded-card, shadow-raised.
    Source and meaning of each value: docs/design/design-system.md */
 
 @theme {
-  /* Fonts: set the CSS variables with next/font/google in app/layout.js */
+  /* Fonts: set the CSS variables with next/font/google in src/app/layout.js */
   --font-sans: var(--font-inter), Inter, system-ui, sans-serif;
   --font-display: var(--font-jakarta), "Plus Jakarta Sans", Inter, sans-serif;
   --font-mono: ui-monospace, Menlo, monospace;

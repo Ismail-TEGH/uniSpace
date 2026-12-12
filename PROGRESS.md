@@ -1,13 +1,16 @@
 # UniSpace progress
 
 ## Current
-- Use case: none yet. Start with Task 0 (setup), then `/spec UC-01`.
-- Task: —
-- Branch: main
-- Notes: setup files added; FYP doc split into docs/srs; 101 user screens in docs/design/user.
+- Use case: none yet. Task 0 (setup) is built; next is `/spec UC-01`.
+- Task: Task 0 done and checked (backend in ES modules, chai-backend layout, Vitest + Supertest; frontend under `src/`); ready to commit.
+- Branch: chore/task-0-setup (not pushed yet)
+- Notes: frontend and backend scaffolded; 3 Vitest tests pass; frontend lint clean; `/api/healthcheck` checked end to end through the `/api` rewrite. Every response uses the `{ statusCode, data, message, success }` envelope. FYP doc split into docs/srs; 101 user screens in docs/design/user.
 
 ## Next
-Task 0 (one-off, before UC-01): scaffold `frontend/` (create-next-app, JavaScript, App Router, Tailwind) and `backend/` (Express + Prisma + Jest + Supertest + Prettier), connect Neon (dev branch + test branch), add `.env.example` files, the `/api` rewrite, and the design tokens. Ask Claude: "Plan Task 0 from PROGRESS.md" in Plan Mode.
+1. **Neon: done.** `backend/.env` = dev branch, `backend/.env.test` = test branch, checked: different endpoints, both connect, no migrations yet. Production strings go only into Render's environment variables when we deploy. After every new migration, run `npm run migrate:test`.
+2. Commit, push `chore/task-0-setup`, open a PR into `main`.
+3. `/spec UC-01`.
+Known: `npm audit` reports vulnerabilities in dev dependencies; review before the first deploy, don't run `audit fix --force` blindly.
 
 ## Build plan
 Build 1 – Core platform
