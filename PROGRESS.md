@@ -2,7 +2,7 @@
 
 ## Current
 - Use case: UC-01 (spec committed: `specs/UC-01-registration.md`).
-- Task: task 1 (schema and migration) done and checked on dev and test branches, not committed yet. Next is `/task UC-01 2` (seed script).
+- Task: tasks 1 (schema) and 2 (seed) done and checked; task 2 not committed yet. The dev branch is seeded (`npm run seed:dev`). Next is `/task UC-01 3` (`POST /api/auth/register`; asks about new packages zod, bcryptjs, nodemailer, express-rate-limit).
 - Branch: feat/UC-01-registration
 - Notes: Task 0 (setup) is merged (PR #1). Frontend and backend scaffolded; 3 Vitest tests pass; frontend lint clean; `/api/healthcheck` checked end to end through the `/api` rewrite. Every response uses the `{ statusCode, data, message, success }` envelope. FYP doc split into docs/srs; 101 user screens in docs/design/user.
 

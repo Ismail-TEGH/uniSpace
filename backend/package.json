@@ -9,6 +9,8 @@
     "start": "node src/index.js",
     "format": "prettier --write .",
     "postinstall": "prisma generate",
+    "seed": "node prisma/seed.js",
+    "seed:dev": "node prisma/seed.js --with-test-data",
     "migrate:test": "node --env-file=.env.test node_modules/prisma/build/index.js migrate deploy"
   },
   "keywords": [],
