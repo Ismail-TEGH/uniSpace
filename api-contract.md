@@ -29,6 +29,25 @@ Screens: register, register--personal-email-error, register--email-already-exist
 
 ## Endpoints
 
+### POST /api/auth/register  (UC-01)
+Auth: none
+Request: `{ "fullName": "string 2-100", "email": "string", "password": "string 8-72, at least one letter and one digit" }`
+- The server trims and lower-cases `email` (` Ali@UOG.edu.pk ` = `ali@uog.edu.pk`). The university comes from the email domain.
+201 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "UNVERIFIED" } }`
+- Registering again with an email whose account is still UNVERIFIED replaces its name and password and sends a new code; the response is the same 201.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad name, email format or password; `error.fields` has one message per field (`fullName`, `email`, `password`) |
+| 409 | `EMAIL_EXISTS` | the email belongs to a verified account |
+| 422 | `PERSONAL_EMAIL` | gmail.com, yahoo.com, outlook.com, hotmail.com, icloud.com |
+| 422 | `DOMAIN_NOT_APPROVED` | any other domain that is not in the approved list |
+| 422 | `UNIVERSITY_INACTIVE` | the domain or its university is switched off |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP |
+| 502 | `EMAIL_SEND_FAILED` | the account is saved but the code email failed; the student can request a new code (resend, task 5) |
+Side effects: a 6-digit code (valid 10 minutes) is emailed after the database commit. The code is never in the response.
+Screens: `register`, `register--personal-email-error`, `register--email-already-exists`, `register--university-not-on-unispace`
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }
