@@ -1,8 +1,8 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-01, spec written (`specs/UC-01-registration.md`), waiting for your review and commit.
-- Task: none started. Next is `/task UC-01 1` (schema and migration) once the spec is committed.
+- Use case: UC-01 (spec committed: `specs/UC-01-registration.md`).
+- Task: task 1 (schema and migration) done and checked on dev and test branches, not committed yet. Next is `/task UC-01 2` (seed script).
 - Branch: feat/UC-01-registration
 - Notes: Task 0 (setup) is merged (PR #1). Frontend and backend scaffolded; 3 Vitest tests pass; frontend lint clean; `/api/healthcheck` checked end to end through the `/api` rewrite. Every response uses the `{ statusCode, data, message, success }` envelope. FYP doc split into docs/srs; 101 user screens in docs/design/user.
 

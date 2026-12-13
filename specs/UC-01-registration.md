@@ -78,7 +78,7 @@ Source: `docs/srs/use-cases/UC-01-registration-and-email-verification.md` · Req
 6. **Email failure.** `502 EMAIL_SEND_FAILED` rather than a silent 201 (see edge cases).
 
 ## Tasks
-- [ ] 1. Schema and migration: Prisma models and enums for the 7 tables, raw SQL for Table 3.24 constraints (`chk_user_scope`, `chk_otp_attempts`, `chk_otp_purpose`, `chk_balance`, ledger `amount > 0`, append-only trigger, composite FKs); run `npm run migrate:test`. (Ask before applying.)
+- [x] 1. Schema and migration: Prisma models and enums for the 7 tables, raw SQL for Table 3.24 constraints (`chk_user_scope`, `chk_otp_attempts`, `chk_balance`, ledger `amount > 0`, append-only trigger; `chk_otp_purpose` is the Postgres enum and composite FKs are in the Prisma schema); run `npm run migrate:test`. (Ask before applying.) Done: migrations `uc01_tables` and `uc01_constraints`, tests in `backend/tests/schema.test.js`.
 - [ ] 2. Seed script `prisma/seed.js`: `welcome_bonus`, University of Gujrat with `uog.edu.pk`, Test University with `test.unispace.example` (dev and test only). Run twice to prove it is safe. (Package: none; `npm run seed` script.)
 - [ ] 3. `POST /api/auth/register`: zod validator, domain check, bcrypt, unverified overwrite, OTP created and hashed, email sent after commit (mail service via nodemailer), rate limit, `api-contract.md` entry. (Packages: zod, bcryptjs, nodemailer, express-rate-limit.)
 - [ ] 4. `POST /api/auth/verify-otp`: lock user then OTP, attempts and lock, wallet and welcome bonus in one transaction, `api-contract.md` entry.
