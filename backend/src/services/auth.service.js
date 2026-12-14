@@ -1,9 +1,16 @@
 // Business rules for registration and email verification (UC-01).
 import bcrypt from 'bcryptjs';
-import { createHmac, randomInt } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import prisma from '../db/index.js';
 import ApiError from '../utils/ApiError.js';
-import { BCRYPT_COST, OTP_EXPIRY_MINUTES, PERSONAL_EMAIL_DOMAINS } from '../constants.js';
+import {
+  BCRYPT_COST,
+  CURRENCY,
+  OTP_EXPIRY_MINUTES,
+  OTP_MAX_ATTEMPTS,
+  PERSONAL_EMAIL_DOMAINS,
+  WELCOME_BONUS_KEY,
+} from '../constants.js';
 import { sendOtpEmail } from './mail.service.js';
 
 // 6 random digits from a cryptographic source (not Math.random), zero-padded.
@@ -107,4 +114,83 @@ export async function register({ fullName, email, password }) {
   }
 
   return { user: { id: user.id, email: user.email, status: user.status } };
+}
+
+// Failures the verify transaction can report. They are returned (not thrown) inside the transaction,
+// so the transaction still commits and the "attempts + 1" write survives. We throw after the commit.
+const VERIFY_FAILURES = {
+  OTP_INVALID: [422, 'The code is not correct'],
+  OTP_LOCKED: [422, 'Too many wrong codes. Request a new code.'],
+  OTP_EXPIRED: [422, 'This code has expired. Request a new code.'],
+  ALREADY_VERIFIED: [409, 'This account is already verified'],
+};
+
+const sameHash = (a, b) => {
+  const x = Buffer.from(a, 'hex');
+  const y = Buffer.from(b, 'hex');
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+export async function verifyOtp({ email, code }) {
+  const outcome = await prisma.$transaction(async (tx) => {
+    // Lock order (Table 3.25): user first, then the OTP row. Parallel verifies of one account queue here.
+    const users = await tx.$queryRaw`
+      SELECT id, university_id, is_verified FROM user_account WHERE email = ${email} FOR UPDATE`;
+    if (users.length === 0) return { failure: 'OTP_INVALID' }; // same answer as a wrong code: reveals nothing
+    const user = users[0];
+    if (user.is_verified) return { failure: 'ALREADY_VERIFIED' };
+
+    const otps = await tx.$queryRaw`
+      SELECT id, code_hash, expires_at, attempts FROM otp_code
+      WHERE user_id = ${user.id}::uuid AND purpose = 'VERIFY_EMAIL' AND used_at IS NULL
+      ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+    if (otps.length === 0) return { failure: 'OTP_INVALID' }; // no live code: the student uses resend
+    const otp = otps[0];
+
+    // State checks happen after the locks, on fresh data.
+    if (otp.attempts >= OTP_MAX_ATTEMPTS) return { failure: 'OTP_LOCKED' };
+    if (new Date() > otp.expires_at) return { failure: 'OTP_EXPIRED' };
+
+    if (!sameHash(hashOtp(code), otp.code_hash)) {
+      const attempts = otp.attempts + 1;
+      await tx.otpCode.update({ where: { id: otp.id }, data: { attempts } });
+      return { failure: attempts >= OTP_MAX_ATTEMPTS ? 'OTP_LOCKED' : 'OTP_INVALID' };
+    }
+
+    // Correct code: everything below commits together or not at all.
+    const setting = await tx.setting.findUnique({ where: { key: WELCOME_BONUS_KEY } });
+    const bonus = Number(setting?.value);
+    if (!Number.isInteger(bonus) || bonus < 0) {
+      throw new Error(`Setting ${WELCOME_BONUS_KEY} is missing or not a whole number`);
+    }
+
+    await tx.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+    const verified = await tx.userAccount.update({
+      where: { id: user.id },
+      data: { isVerified: true, status: 'ACTIVE' },
+    });
+    const wallet = await tx.wallet.create({
+      data: { universityId: user.university_id, userId: user.id, campusCredits: bonus },
+    });
+    if (bonus > 0) {
+      await tx.walletTransaction.create({
+        data: {
+          universityId: user.university_id,
+          walletId: wallet.id,
+          currency: CURRENCY.CC,
+          amount: bonus,
+          direction: 'CREDIT',
+          reason: 'WELCOME_BONUS',
+          idempotencyKey: `welcome:${user.id}`,
+        },
+      });
+    }
+    return { user: { id: verified.id, email: verified.email, status: verified.status } };
+  });
+
+  if (outcome.failure) {
+    const [status, message] = VERIFY_FAILURES[outcome.failure];
+    throw new ApiError(status, outcome.failure, message);
+  }
+  return { user: outcome.user };
 }

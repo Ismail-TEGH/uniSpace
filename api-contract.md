@@ -48,6 +48,25 @@ Errors:
 Side effects: a 6-digit code (valid 10 minutes) is emailed after the database commit. The code is never in the response.
 Screens: `register`, `register--personal-email-error`, `register--email-already-exists`, `register--university-not-on-unispace`
 
+### POST /api/auth/verify-otp  (UC-01)
+Auth: none
+Request: `{ "email": "string", "code": "string, exactly 6 digits" }`
+- The server trims and lower-cases `email`, same as register.
+200 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "ACTIVE" } }`
+- No session or cookie yet (UC-02 will sign the student in here). The frontend sends the student to `/login`.
+- In one transaction: the code is marked used, the account becomes ACTIVE and verified, a wallet is created with `setting.welcome_bonus` Campus Credits (default 2), and one ledger entry `welcome:<userId>` is written. The bonus is given once.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email format or a code that is not 6 digits; `error.fields` has `email` and/or `code` |
+| 409 | `ALREADY_VERIFIED` | the account is already verified (no second bonus) |
+| 422 | `OTP_INVALID` | wrong code (`attempts` +1), unknown email (same answer, reveals nothing), or no unused code (use resend) |
+| 422 | `OTP_LOCKED` | the 5th wrong code, or any later try on a locked code, even with the right digits |
+| 422 | `OTP_EXPIRED` | the code is older than 10 minutes |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP |
+Notes: a wrong code is counted even though the response is an error (the increment is committed first). Expired and locked checks do not add attempts.
+Screens: `verify-email-10-min-timer`, `verify--wrong-code`, `verify--code-expired`, `verify--locked-after-5-attempts`
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }

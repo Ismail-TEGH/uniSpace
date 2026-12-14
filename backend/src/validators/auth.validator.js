@@ -11,6 +11,14 @@ const password = z
   .regex(/[A-Za-z]/, 'Password must contain a letter')
   .regex(/[0-9]/, 'Password must contain a digit');
 
+export const verifyOtpSchema = z.object({
+  email,
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
+});
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter your full name').max(100, 'Name is too long'),
   email,

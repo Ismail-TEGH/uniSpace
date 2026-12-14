@@ -18,3 +18,6 @@ export const PERSONAL_EMAIL_DOMAINS = Object.freeze([
 ]);
 // In-memory limits, fine for one Render instance (spec open decision 5).
 export const REGISTER_RATE_LIMIT = Object.freeze({ windowMinutes: 15, max: 10 }); // per IP
+export const VERIFY_RATE_LIMIT = Object.freeze({ windowMinutes: 15, max: 10 }); // per IP
+export const OTP_MAX_ATTEMPTS = 5; // the 5th wrong code locks the OTP (chk_otp_attempts allows 0..5)
+export const WELCOME_BONUS_KEY = 'welcome_bonus'; // setting key
