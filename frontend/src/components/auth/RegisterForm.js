@@ -68,6 +68,10 @@ export default function RegisterForm() {
 
   function goToVerify(email, emailSent) {
     const params = new URLSearchParams({ email });
+    // The verify page needs to know when the code was sent to run its 10-minute timer
+    // (the API does not return an expiry). Same key as VerifyForm's startKey().
+    if (emailSent) sessionStorage.setItem(`otpStart:${email}`, String(Date.now()));
+    else sessionStorage.removeItem(`otpStart:${email}`);
     if (!emailSent) params.set("sent", "0"); // verify page tells the student to use "Resend code"
     router.push(`/verify-email?${params}`);
   }

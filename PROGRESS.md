@@ -2,7 +2,7 @@
 
 ## Current
 - Use case: UC-01 (spec committed: `specs/UC-01-registration.md`).
-- Task: tasks 1 to 5 (backend) are committed; task 6 (frontend `/register`) is built, lint and build pass, not yet committed. 73 backend tests pass. Packages zod, bcryptjs, nodemailer, express-rate-limit are installed. `backend/.env` needs `OTP_SECRET`, `SMTP_USER`, `SMTP_PASS` (Gmail app password) before a real email can be sent by hand. Next is `/task UC-01 7` (frontend verify page `/verify-email`; it reads `?email=` and `?sent=0` from the register page).
+- Task: tasks 1 to 5 (backend) are committed; tasks 6 (`/register`) and 7 (`/verify-email`) are built, lint and build pass, not yet committed. All 7 tasks are done; next is the manual test of the acceptance criteria, then `/finish UC-01`. 73 backend tests pass. Packages zod, bcryptjs, nodemailer, express-rate-limit are installed. `backend/.env` needs `OTP_SECRET`, `SMTP_USER`, `SMTP_PASS` (Gmail app password) before a real email can be sent by hand.
 - UC-01 follow-ups (small, not in a task yet):
   - Add the university name to the `POST /api/auth/register` response (and `api-contract.md`), so the register page can show "University detected: University of Gujrat" as in `register--email-already-exists`.
   - Frontend tests (decide after Build 1): no test runner on the frontend yet; adding Vitest and Testing Library needs a new package, so it needs approval.
