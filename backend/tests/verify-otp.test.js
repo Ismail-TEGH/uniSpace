@@ -110,6 +110,20 @@ describe('verify-otp: wrong, locked and unknown', () => {
     expect((await userRow()).isVerified).toBe(false);
   });
 
+  test('each wrong code adds exactly 1 to attempts, and the plain code is never in a response', async () => {
+    const code = await registerAndGetCode();
+    const bad = wrongCode(code);
+    for (let i = 1; i <= 4; i++) {
+      const res = await verify(bad);
+      expect(res.body.error.code).toBe('OTP_INVALID');
+      expect((await otpRow()).attempts).toBe(i);
+      expect(JSON.stringify(res.body)).not.toContain(code);
+    }
+    const ok = await verify(code);
+    expect(ok.status).toBe(200);
+    expect(JSON.stringify(ok.body)).not.toContain(code);
+  });
+
   test('the 5th wrong code locks; the right code is then refused', async () => {
     const code = await registerAndGetCode();
     const bad = wrongCode(code);

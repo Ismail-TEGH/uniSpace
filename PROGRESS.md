@@ -1,24 +1,25 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-01 (spec committed: `specs/UC-01-registration.md`).
-- Task: tasks 1 to 5 (backend) are committed; tasks 6 (`/register`) and 7 (`/verify-email`) are built, lint and build pass, not yet committed. All 7 tasks are done; next is the manual test of the acceptance criteria, then `/finish UC-01`. 73 backend tests pass. Packages zod, bcryptjs, nodemailer, express-rate-limit are installed. `backend/.env` needs `OTP_SECRET`, `SMTP_USER`, `SMTP_PASS` (Gmail app password) before a real email can be sent by hand.
+- Use case: none. UC-01 is finished (branch `feat/UC-01-registration`, PR not opened yet: see "Done").
 - UC-01 follow-ups (small, not in a task yet):
   - Add the university name to the `POST /api/auth/register` response (and `api-contract.md`), so the register page can show "University detected: University of Gujrat" as in `register--email-already-exists`.
   - Frontend tests (decide after Build 1): no test runner on the frontend yet; adding Vitest and Testing Library needs a new package, so it needs approval.
+  - UC-01 acceptance criteria that need a person (register, verify in the browser, resend, lock, redirect) are to be run by hand before the PR is merged.
 - Test tip: Neon free tier wakes slowly, so the first requests of a run can exceed Prisma's 5 s transaction timeout or Vitest's 5 s/10 s defaults and fail (not a code bug). Rerun, or use `npx vitest run --testTimeout=60000 --hookTimeout=60000`.
-- Branch: feat/UC-01-registration
-- Notes: Task 0 (setup) is merged (PR #1). Frontend and backend scaffolded; 3 Vitest tests pass; frontend lint clean; `/api/healthcheck` checked end to end through the `/api` rewrite. Every response uses the `{ statusCode, data, message, success }` envelope. FYP doc split into docs/srs; 101 user screens in docs/design/user.
+- Notes: Every response uses the `{ statusCode, data, message, success }` envelope. 86 backend tests pass (run in Neon test branch). Email goes through Brevo SMTP configured from `.env` (decision 0003, `npm run smtp:test -- <email>`); `DEV_LOG_OTP=true` prints the OTP in the dev terminal only. A repeat registration of an UNVERIFIED email keeps the first name and password and only sends a new code (found in the UC-01 review).
+
+## Before deploy
+- **Trust proxy (Render):** `backend/src/app.js` uses `trust proxy 1`. Behind Vercel's `/api` rewrite and then Render there may be two proxies, so `req.ip` could be Vercel's address and every student would share one rate-limit bucket (10 registers or verifies per 15 minutes for everyone). On staging, log `req.ip` for a request from the browser. If it is not the student's IP, change the trust-proxy value (or read the client IP from `X-Forwarded-For`) and document it. Affects `registerLimiter`, `verifyLimiter`, `resendIpLimiter`.
+- Review `npm audit` for dev dependencies (don't run `audit fix --force` blindly).
+- Set production variables only in Render (`SMTP_*`, `MAIL_FROM`, `OTP_SECRET` different from dev; never `DEV_LOG_OTP`). Update the .docx report Section 1.10 (Brevo SMTP).
 
 ## Next
-1. **Neon: done.** `backend/.env` = dev branch, `backend/.env.test` = test branch, checked: different endpoints, both connect, no migrations yet. Production strings go only into Render's environment variables when we deploy. After every new migration, run `npm run migrate:test`.
-2. Review and commit `specs/UC-01-registration.md` and `docs/decisions/0002-settings-table-and-seed.md`.
-3. `/task UC-01 1`.
-Known: `npm audit` reports vulnerabilities in dev dependencies; review before the first deploy, don't run `audit fix --force` blindly.
-
+1. `/spec UC-02`, then build UC-02 (Login and Session Management), including the `verify-otp` change in the build plan below.
+2. UC-02 also needs: real pages behind the placeholder `#` links (Help Center and Contact Help Center, Terms of Service, Privacy Policy) in `AuthShell`, `RegisterForm`, `VerifyForm`, or keep them as placeholders and decide with the team.
 ## Build plan
 Build 1 – Core platform
-- [ ] UC-01 Registration and Email Verification
+- [x] UC-01 Registration and Email Verification
 - [ ] UC-02 Login and Session Management
   - Change `POST /api/auth/verify-otp` (built in UC-01) to also sign the student in (set the JWT cookies), and make the frontend verify page redirect to profile setup (step 3 of 3) instead of `/login`, so the flow matches the design: register → verify → profile setup. Update its tests and `api-contract.md`.
 - [ ] UC-24 Password Recovery and Change
@@ -53,3 +54,6 @@ Build 3 – Dashboard and Smart Virtual Room
 ## Done
 | Use case | Date | PR |
 |---|---|---|
+| UC-01 Registration and Email Verification | 2026-12-15 | not opened yet |
+
+

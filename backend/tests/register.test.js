@@ -112,6 +112,20 @@ describe('register: domain rules (nothing saved on failure)', () => {
     expect(res.body.error.code).toBe('DOMAIN_NOT_APPROVED');
   });
 
+  test('with two universities, each student gets the university of their own domain', async () => {
+    const other = await prisma.university.create({
+      data: { name: 'Test University', domains: { create: { domain: 'test.unispace.example' } } },
+    });
+    expect((await register(good)).status).toBe(201);
+    expect((await register({ ...good, email: 'sara@test.unispace.example' })).status).toBe(201);
+
+    const byEmail = Object.fromEntries((await users()).map((u) => [u.email, u.universityId]));
+    expect(byEmail).toEqual({ 'ali@uog.edu.pk': uog.id, 'sara@test.unispace.example': other.id });
+    for (const otp of await prisma.otpCode.findMany({ include: { user: true } })) {
+      expect(otp.universityId).toBe(otp.user.universityId);
+    }
+  });
+
   test('inactive domain gives 422 UNIVERSITY_INACTIVE', async () => {
     await prisma.universityDomain.update({
       where: { domain: 'uog.edu.pk' },
@@ -172,23 +186,49 @@ describe('register: duplicates', () => {
     expect(after.passwordHash).toBe(before.passwordHash);
   });
 
-  test('unverified account is overwritten: one row, new name and password, new OTP, old OTP retired', async () => {
+  test('unverified account keeps its name and password: one row, same 201, new OTP, old OTP retired', async () => {
     await register(good);
     const first = (await users())[0];
 
     const res = await register({ ...good, fullName: 'New Name', password: 'newpass123' });
     expect(res.status).toBe(201);
+    expect(res.body.data.user).toMatchObject({
+      id: first.id,
+      email: 'ali@uog.edu.pk',
+      status: 'UNVERIFIED',
+    });
     const all = await users();
     expect(all).toHaveLength(1);
     expect(all[0].id).toBe(first.id);
-    expect(all[0].fullName).toBe('New Name');
-    expect(await bcrypt.compare('newpass123', all[0].passwordHash)).toBe(true);
+    expect(all[0].fullName).toBe(good.fullName); // not replaced
+    expect(all[0].passwordHash).toBe(first.passwordHash); // not replaced
+    expect(all[0].universityId).toBe(uog.id);
 
     const otps = await prisma.otpCode.findMany({ orderBy: { createdAt: 'asc' } });
     expect(otps).toHaveLength(2);
     expect(otps[0].usedAt).not.toBeNull(); // old code superseded
     expect(otps[1].usedAt).toBeNull();
     expect(otps[1].codeHash).toBe(hashOtp(sendOtpEmail.mock.calls[1][1]));
+    expect(sendOtpEmail).toHaveBeenCalledTimes(2); // a new code was emailed
+  });
+
+  test('re-register with a different password, then verify: the ORIGINAL password is the one stored', async () => {
+    await prisma.setting.create({ data: { key: 'welcome_bonus', value: '2' } });
+    await register(good);
+    await register({ ...good, fullName: 'Attacker', password: 'attacker123' });
+
+    const code = sendOtpEmail.mock.calls[1][1]; // the newest code, emailed to the real owner
+    const verified = await request(app)
+      .post('/api/auth/verify-otp')
+      .set('X-Forwarded-For', IP)
+      .send({ email: good.email, code });
+    expect(verified.status).toBe(200);
+
+    const [user] = await users();
+    expect(user.status).toBe('ACTIVE');
+    expect(user.fullName).toBe(good.fullName);
+    expect(await bcrypt.compare(good.password, user.passwordHash)).toBe(true);
+    expect(await bcrypt.compare('attacker123', user.passwordHash)).toBe(false);
   });
 
   test('two parallel registers of one new email never give a 500', async () => {
@@ -209,6 +249,19 @@ describe('register: email is sent after commit', () => {
     await register(good);
     expect(seenUsers).toBe(1);
     expect(sendOtpEmail).toHaveBeenCalledTimes(1);
+  });
+
+  test('the mail function is not called when registration fails (validation, domain, verified duplicate)', async () => {
+    await register({ ...good, password: 'short' });
+    await register({ ...good, email: 'x@unknown.edu' });
+    expect(sendOtpEmail).not.toHaveBeenCalled();
+
+    await register(good);
+    await prisma.userAccount.updateMany({ data: { isVerified: true, status: 'ACTIVE' } });
+    sendOtpEmail.mockClear();
+    expect((await register(good)).status).toBe(409);
+    expect(sendOtpEmail).not.toHaveBeenCalled();
+    expect(await prisma.otpCode.count()).toBe(1);
   });
 
   test('mail failure gives 502 EMAIL_SEND_FAILED, is logged, and the account stays saved', async () => {

@@ -60,23 +60,28 @@ async function replaceOtp(tx, { id, universityId }, codeHash) {
   });
 }
 
-// One transaction: create or replace the unverified account, retire old codes, store the new code hash.
+// One transaction: create the unverified account (or reuse an existing one), retire old codes, store the new code hash.
 async function saveAccount({ fullName, email, passwordHash, universityId, codeHash }) {
   return prisma.$transaction(async (tx) => {
     // Lock the user row first (global lock order: user before OTP), so two registers of one email queue up.
     const existing = await tx.$queryRaw`
-      SELECT id, is_verified FROM user_account WHERE email = ${email} FOR UPDATE`;
+      SELECT id, university_id, is_verified FROM user_account WHERE email = ${email} FOR UPDATE`;
 
     let user;
     if (existing.length > 0) {
       if (existing[0].is_verified) {
         throw new ApiError(409, 'EMAIL_EXISTS', 'This email is already registered');
       }
-      // Unverified: the newest registration wins, so a stranger cannot squat someone's email.
-      user = await tx.userAccount.update({
-        where: { id: existing[0].id },
-        data: { fullName, passwordHash },
-      });
+      // Unverified: the first registration keeps its name and password. A second request only
+      // gets a new code (same as resend). Otherwise a stranger who knows the email could
+      // register it with their own password, and the real owner would verify THAT account.
+      // Same shape as a new account, so the 201 body is identical (email is already normalized).
+      user = {
+        id: existing[0].id,
+        universityId: existing[0].university_id,
+        email,
+        status: 'UNVERIFIED',
+      };
     } else {
       user = await tx.userAccount.create({
         data: { fullName, email, passwordHash, universityId },
