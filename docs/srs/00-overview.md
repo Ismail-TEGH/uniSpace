@@ -64,7 +64,7 @@ University students routinely seek peer tutoring for difficult courses as well a
 
 - **Project Supervisor:** Mr. Tauqeer-ul-Amin (Department of Software Engineering, UOG), providing academic oversight, architectural reviews, and milestone approvals.
 
-- **External Service Providers:** Third-party services integrated into the platform, including the Safepay Sandbox, Agora, Cloudflare R2, AssemblyAI, and the email (Gmail SMTP) service.
+- **External Service Providers:** Third-party services integrated into the platform, including the Safepay Sandbox, Agora, Cloudflare R2, AssemblyAI, and the email (Brevo SMTP, with Gmail SMTP as a fallback) service.
 
 - **Cloud Hosting Providers:** Infrastructure platforms (Vercel, Render and Neon) ensuring uptime and database reliability.
 

@@ -29,6 +29,60 @@ Screens: register, register--personal-email-error, register--email-already-exist
 
 ## Endpoints
 
+### POST /api/auth/register  (UC-01)
+Auth: none
+Request: `{ "fullName": "string 2-100", "email": "string", "password": "string 8-72, at least one letter and one digit" }`
+- The server trims and lower-cases `email` (` Ali@UOG.edu.pk ` = `ali@uog.edu.pk`). The university comes from the email domain.
+201 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "UNVERIFIED" } }`
+- Registering again with an email whose account is still UNVERIFIED replaces its name and password and sends a new code; the response is the same 201.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad name, email format or password; `error.fields` has one message per field (`fullName`, `email`, `password`) |
+| 409 | `EMAIL_EXISTS` | the email belongs to a verified account |
+| 422 | `PERSONAL_EMAIL` | gmail.com, yahoo.com, outlook.com, hotmail.com, icloud.com |
+| 422 | `DOMAIN_NOT_APPROVED` | any other domain that is not in the approved list |
+| 422 | `UNIVERSITY_INACTIVE` | the domain or its university is switched off |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP |
+| 502 | `EMAIL_SEND_FAILED` | the account is saved but the code email failed; the student can request a new code (resend, task 5) |
+Side effects: a 6-digit code (valid 10 minutes) is emailed after the database commit. The code is never in the response.
+Screens: `register`, `register--personal-email-error`, `register--email-already-exists`, `register--university-not-on-unispace`
+
+### POST /api/auth/verify-otp  (UC-01)
+Auth: none
+Request: `{ "email": "string", "code": "string, exactly 6 digits" }`
+- The server trims and lower-cases `email`, same as register.
+200 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "ACTIVE" } }`
+- No session or cookie yet (UC-02 will sign the student in here). The frontend sends the student to `/login`.
+- In one transaction: the code is marked used, the account becomes ACTIVE and verified, a wallet is created with `setting.welcome_bonus` Campus Credits (default 2), and one ledger entry `welcome:<userId>` is written. The bonus is given once.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email format or a code that is not 6 digits; `error.fields` has `email` and/or `code` |
+| 409 | `ALREADY_VERIFIED` | the account is already verified (no second bonus) |
+| 422 | `OTP_INVALID` | wrong code (`attempts` +1), unknown email (same answer, reveals nothing), or no unused code (use resend) |
+| 422 | `OTP_LOCKED` | the 5th wrong code, or any later try on a locked code, even with the right digits |
+| 422 | `OTP_EXPIRED` | the code is older than 10 minutes |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP |
+Notes: a wrong code is counted even though the response is an error (the increment is committed first). Expired and locked checks do not add attempts.
+Screens: `verify-email-10-min-timer`, `verify--wrong-code`, `verify--code-expired`, `verify--locked-after-5-attempts`
+
+### POST /api/auth/resend-otp  (UC-01)
+Auth: none
+Request: `{ "email": "string" }`
+- The server trims and lower-cases `email`, same as register.
+200 data: `null` (message: "If the account exists, we sent a new code.")
+- The answer is the same for an unknown email and for an already verified account (nothing is sent), so it never reveals who is registered.
+- For an UNVERIFIED account: older unused codes are retired, a new 6-digit code (valid 10 minutes, 0 attempts) is stored as a hash and emailed after the commit. This also replaces an expired or locked code.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email format; `error.fields.email` |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP (any emails), or a second request for the same email within 60 seconds, or more than 5 for the same email in one hour |
+| 502 | `EMAIL_SEND_FAILED` | the new code is saved but the email failed; try again after the cooldown |
+Notes: limits are counted in memory, so they reset when the server restarts. The per-email limits count every request for that email, known or not.
+Screens: `verify-email-10-min-timer`, `verify--code-expired`, `verify--locked-after-5-attempts` (resend button)
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }

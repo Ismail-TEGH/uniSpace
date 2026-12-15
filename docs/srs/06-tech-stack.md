@@ -26,7 +26,7 @@ To develop UniSpace – a university-based skill-sharing, peer-tutoring and free
 
 - **Node.js with Express.js:** Chosen so the team can use a unified JavaScript stack across frontend and backend. The backend follows fixed layers (route, middleware, validator, service, Prisma), so routes stay thin and all business rules and queries live in services.
 
-- **Authentication (bcrypt, JWT, Nodemailer):** Passwords are hashed with bcrypt, the 6-digit email OTP is stored only as a hash and sent through Nodemailer over Gmail SMTP (the same mechanism, with its own purpose, carries the forgot-password reset code, and a password change ends old sessions), and a 15-minute access token and 7-day refresh token are kept in httpOnly cookies.
+- **Authentication (bcrypt, JWT, Nodemailer):** Passwords are hashed with bcrypt, the 6-digit email OTP is stored only as a hash and sent through Nodemailer over Brevo SMTP, with Gmail SMTP as a fallback by changing the configuration only (same code; see decision 0003) (the same mechanism, with its own purpose, carries the forgot-password reset code, and a password change ends old sessions), and a 15-minute access token and 7-day refresh token are kept in httpOnly cookies.
 
 - **node-cron:** Runs the scheduled jobs inside the backend: expiring unanswered booking requests, sending confirmation reminders, and escalating unconfirmed bookings to the administrator.
 
@@ -54,4 +54,4 @@ To develop UniSpace – a university-based skill-sharing, peer-tutoring and free
 
 **Constraints and Considerations**
 
-All selected tools leverage open-source frameworks and developer/student free tiers (Vercel, Render, Neon, Cloudflare R2, Agora’s free monthly minutes, AssemblyAI free credits, Gmail SMTP, GitHub Student Pack and the Safepay Sandbox) to stay within a low academic budget while meeting the 162-working-day academic deadline.
+All selected tools leverage open-source frameworks and developer/student free tiers (Vercel, Render, Neon, Cloudflare R2, Agora’s free monthly minutes, AssemblyAI free credits, Brevo SMTP free tier (Gmail SMTP as fallback), GitHub Student Pack and the Safepay Sandbox) to stay within a low academic budget while meeting the 162-working-day academic deadline.
