@@ -19,6 +19,8 @@ export const verifyOtpSchema = z.object({
     .regex(/^\d{6}$/, 'Enter the 6-digit code'),
 });
 
+export const resendOtpSchema = z.object({ email });
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter your full name').max(100, 'Name is too long'),
   email,

@@ -42,6 +42,24 @@ async function findUniversityForEmail(email) {
   return row.universityId;
 }
 
+// Inside a transaction: a new code supersedes older unused ones, then the new hash is stored.
+// Shared by register and resend so both follow the same rule.
+async function replaceOtp(tx, { id, universityId }, codeHash) {
+  await tx.otpCode.updateMany({
+    where: { userId: id, purpose: 'VERIFY_EMAIL', usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  await tx.otpCode.create({
+    data: {
+      universityId,
+      userId: id,
+      purpose: 'VERIFY_EMAIL',
+      codeHash,
+      expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
+    },
+  });
+}
+
 // One transaction: create or replace the unverified account, retire old codes, store the new code hash.
 async function saveAccount({ fullName, email, passwordHash, universityId, codeHash }) {
   return prisma.$transaction(async (tx) => {
@@ -65,20 +83,7 @@ async function saveAccount({ fullName, email, passwordHash, universityId, codeHa
       });
     }
 
-    // A new code supersedes older unused ones.
-    await tx.otpCode.updateMany({
-      where: { userId: user.id, purpose: 'VERIFY_EMAIL', usedAt: null },
-      data: { usedAt: new Date() },
-    });
-    await tx.otpCode.create({
-      data: {
-        universityId: user.universityId,
-        userId: user.id,
-        purpose: 'VERIFY_EMAIL',
-        codeHash,
-        expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
-      },
-    });
+    await replaceOtp(tx, user, codeHash);
     return user;
   });
 }
@@ -114,6 +119,36 @@ export async function register({ fullName, email, password }) {
   }
 
   return { user: { id: user.id, email: user.email, status: user.status } };
+}
+
+// Always resolves the same way for the caller, so the answer never reveals whether an email is registered.
+// Only the mail failure is visible (502), and only an unverified account can reach it.
+export async function resendOtp({ email }) {
+  const code = generateOtp();
+  const codeHash = hashOtp(code);
+
+  const shouldSend = await prisma.$transaction(async (tx) => {
+    // Lock the user row first (global lock order), so a resend and a verify of one account queue up.
+    const users = await tx.$queryRaw`
+      SELECT id, university_id, is_verified FROM user_account WHERE email = ${email} FOR UPDATE`;
+    if (users.length === 0 || users[0].is_verified) return false; // nothing to send, say nothing
+    await replaceOtp(tx, { id: users[0].id, universityId: users[0].university_id }, codeHash);
+    return true;
+  });
+
+  // After commit, same as register: a failed send leaves the new code saved and the student can try again.
+  if (shouldSend) {
+    try {
+      await sendOtpEmail(email, code);
+    } catch (err) {
+      console.error('OTP resend email failed:', err);
+      throw new ApiError(
+        502,
+        'EMAIL_SEND_FAILED',
+        'We could not send the code. Please try again in a minute.',
+      );
+    }
+  }
 }
 
 // Failures the verify transaction can report. They are returned (not thrown) inside the transaction,

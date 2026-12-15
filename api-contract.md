@@ -67,6 +67,22 @@ Errors:
 Notes: a wrong code is counted even though the response is an error (the increment is committed first). Expired and locked checks do not add attempts.
 Screens: `verify-email-10-min-timer`, `verify--wrong-code`, `verify--code-expired`, `verify--locked-after-5-attempts`
 
+### POST /api/auth/resend-otp  (UC-01)
+Auth: none
+Request: `{ "email": "string" }`
+- The server trims and lower-cases `email`, same as register.
+200 data: `null` (message: "If the account exists, we sent a new code.")
+- The answer is the same for an unknown email and for an already verified account (nothing is sent), so it never reveals who is registered.
+- For an UNVERIFIED account: older unused codes are retired, a new 6-digit code (valid 10 minutes, 0 attempts) is stored as a hash and emailed after the commit. This also replaces an expired or locked code.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email format; `error.fields.email` |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP (any emails), or a second request for the same email within 60 seconds, or more than 5 for the same email in one hour |
+| 502 | `EMAIL_SEND_FAILED` | the new code is saved but the email failed; try again after the cooldown |
+Notes: limits are counted in memory, so they reset when the server restarts. The per-email limits count every request for that email, known or not.
+Screens: `verify-email-10-min-timer`, `verify--code-expired`, `verify--locked-after-5-attempts` (resend button)
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }

@@ -2,7 +2,8 @@
 
 ## Current
 - Use case: UC-01 (spec committed: `specs/UC-01-registration.md`).
-- Task: tasks 1 (schema), 2 (seed), 3 (`POST /api/auth/register`) and 4 (`POST /api/auth/verify-otp`) done; 61 backend tests pass. Task 3 and 4 not committed yet. Packages zod, bcryptjs, nodemailer, express-rate-limit are installed. `backend/.env` needs `OTP_SECRET`, `SMTP_USER`, `SMTP_PASS` (Gmail app password) before a real email can be sent by hand. Next is `/task UC-01 5` (`POST /api/auth/resend-otp`: 60 s cooldown, 5 per hour per email, new code supersedes old ones, always 200; add its own limiter in `rateLimit.middleware.js` via `makeLimiter`).
+- Task: tasks 1 (schema), 2 (seed), 3 (register), 4 (verify-otp) and 5 (`POST /api/auth/resend-otp`) done; 73 backend tests pass. Tasks 1 to 5 are committed. Packages zod, bcryptjs, nodemailer, express-rate-limit are installed. `backend/.env` needs `OTP_SECRET`, `SMTP_USER`, `SMTP_PASS` (Gmail app password) before a real email can be sent by hand. Next is `/task UC-01 6` (frontend register page `/register`).
+- Test tip: Neon free tier wakes slowly, so the first requests of a run can exceed Prisma's 5 s transaction timeout or Vitest's 5 s/10 s defaults and fail (not a code bug). Rerun, or use `npx vitest run --testTimeout=60000 --hookTimeout=60000`.
 - Branch: feat/UC-01-registration
 - Notes: Task 0 (setup) is merged (PR #1). Frontend and backend scaffolded; 3 Vitest tests pass; frontend lint clean; `/api/healthcheck` checked end to end through the `/api` rewrite. Every response uses the `{ statusCode, data, message, success }` envelope. FYP doc split into docs/srs; 101 user screens in docs/design/user.
 
