@@ -23,6 +23,8 @@ Build 1 – Core platform
 - [ ] UC-02 Login and Session Management
   - Change `POST /api/auth/verify-otp` (built in UC-01) to also sign the student in (set the JWT cookies), and make the frontend verify page redirect to profile setup (step 3 of 3) instead of `/login`, so the flow matches the design: register → verify → profile setup. Update its tests and `api-contract.md`.
 - [ ] UC-24 Password Recovery and Change
+  - Forgot password must also work for UNVERIFIED accounts; a successful reset also verifies the email.
+  - `/forgot-password` is a placeholder link today (verify page "already started registering" message, `AuthShell`, `RegisterForm`); build the page here.
 - [ ] UC-04 Role and University Access Control
 - [ ] UC-19 University and Student Management (admin; no screens yet)
   - Build the admin UI over the existing `setting`, `university` and `university_domain` tables (created in UC-01) and replace seed-only data management. Changing `welcome_bonus` must affect only new registrations.

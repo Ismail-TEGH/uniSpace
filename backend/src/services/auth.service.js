@@ -68,7 +68,8 @@ async function saveAccount({ fullName, email, passwordHash, universityId, codeHa
       SELECT id, university_id, is_verified FROM user_account WHERE email = ${email} FOR UPDATE`;
 
     let user;
-    if (existing.length > 0) {
+    const alreadyPending = existing.length > 0; // an unverified account for this email already exists
+    if (alreadyPending) {
       if (existing[0].is_verified) {
         throw new ApiError(409, 'EMAIL_EXISTS', 'This email is already registered');
       }
@@ -89,7 +90,7 @@ async function saveAccount({ fullName, email, passwordHash, universityId, codeHa
     }
 
     await replaceOtp(tx, user, codeHash);
-    return user;
+    return { user, alreadyPending };
   });
 }
 
@@ -101,15 +102,16 @@ export async function register({ fullName, email, password }) {
   const code = generateOtp();
   const args = { fullName, email, passwordHash, universityId, codeHash: hashOtp(code) };
 
-  let user;
+  let saved;
   try {
-    user = await saveAccount(args);
+    saved = await saveAccount(args);
   } catch (err) {
     // Two requests created the same email at once: the unique key stopped one (P2002).
     // Retry once; it now finds the row and takes the update path (or EMAIL_EXISTS if verified).
     if (err.code !== 'P2002') throw err;
-    user = await saveAccount(args);
+    saved = await saveAccount(args);
   }
+  const { user, alreadyPending } = saved;
 
   // After commit: if sending fails the account stays saved and the student can use resend.
   try {
@@ -123,7 +125,7 @@ export async function register({ fullName, email, password }) {
     );
   }
 
-  return { user: { id: user.id, email: user.email, status: user.status } };
+  return { user: { id: user.id, email: user.email, status: user.status }, alreadyPending };
 }
 
 // Always resolves the same way for the caller, so the answer never reveals whether an email is registered.

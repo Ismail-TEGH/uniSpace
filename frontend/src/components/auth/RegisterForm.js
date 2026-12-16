@@ -66,8 +66,10 @@ export default function RegisterForm() {
     };
   }
 
-  function goToVerify(email, emailSent) {
+  function goToVerify(email, emailSent, alreadyPending = false) {
     const params = new URLSearchParams({ email });
+    // The email already had an unverified account: the verify page explains the password did not change.
+    if (alreadyPending) params.set("pending", "1");
     // The verify page needs to know when the code was sent to run its 10-minute timer
     // (the API does not return an expiry). Same key as VerifyForm's startKey().
     if (emailSent) sessionStorage.setItem(`otpStart:${email}`, String(Date.now()));
@@ -92,7 +94,7 @@ export default function RegisterForm() {
         method: "POST",
         body: { fullName: values.fullName.trim(), email, password: values.password },
       });
-      goToVerify(data.user.email, true);
+      goToVerify(data.user.email, true, data.alreadyPending);
       return; // keep the button disabled while the page changes
     } catch (err) {
       if (!(err instanceof ApiError)) {

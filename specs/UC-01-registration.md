@@ -14,7 +14,7 @@ Source: `docs/srs/use-cases/UC-01-registration-and-email-verification.md` · Req
   - OTP: 6 digits, stored only as a hash, expires after 10 minutes, `attempts` 0 to 5; the 5th wrong attempt locks it.
   - Welcome bonus is granted once (ledger key `welcome:<userId>`) and in the same transaction as the wallet and the verification.
   - Emails are sent after the transaction commits.
-  - Registering again with an email whose account is still unverified keeps the existing name and password, retires the old codes and sends a new OTP (same as resend), with the same 201. A verified email returns `EMAIL_EXISTS`.
+  - Registering again with an email whose account is still unverified keeps the existing name and password, retires the old codes and sends a new OTP (same as resend), with a 201 that has `alreadyPending: true`; the verify page then tells the student their password is the one chosen the first time and, if forgotten, to verify and then use Forgot password (`/forgot-password`, built in UC-24). A verified email returns `EMAIL_EXISTS`.
 - Out of scope
   - Login, sessions, JWT cookies (UC-02).
   - Password reset (UC-24), profile setup (UC-03).

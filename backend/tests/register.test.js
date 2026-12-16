@@ -45,6 +45,7 @@ describe('register: success', () => {
     const res = await register(good);
     expect(res.status).toBe(201);
     expect(res.body.data.user).toMatchObject({ email: 'ali@uog.edu.pk', status: 'UNVERIFIED' });
+    expect(res.body.data.alreadyPending).toBe(false); // a brand new account
     expect(JSON.stringify(res.body.data)).not.toMatch(/password|hash|code/i);
 
     const [user] = await users();
@@ -192,6 +193,7 @@ describe('register: duplicates', () => {
 
     const res = await register({ ...good, fullName: 'New Name', password: 'newpass123' });
     expect(res.status).toBe(201);
+    expect(res.body.data.alreadyPending).toBe(true); // lets the page explain the password stays
     expect(res.body.data.user).toMatchObject({
       id: first.id,
       email: 'ali@uog.edu.pk',

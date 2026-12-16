@@ -33,8 +33,9 @@ Screens: register, register--personal-email-error, register--email-already-exist
 Auth: none
 Request: `{ "fullName": "string 2-100", "email": "string", "password": "string 8-72, at least one letter and one digit" }`
 - The server trims and lower-cases `email` (` Ali@UOG.edu.pk ` = `ali@uog.edu.pk`). The university comes from the email domain.
-201 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "UNVERIFIED" } }`
-- Registering again with an email whose account is still UNVERIFIED does not change its name or password (the first registration keeps them, so a stranger cannot take over someone's email). It only retires the old codes and sends a new one, like resend; the response is the same 201 with the same `user.id`.
+201 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "UNVERIFIED" }, "alreadyPending": false }`
+- `alreadyPending` is `true` when an UNVERIFIED account for this email already existed (see below), so the verify page can tell the student their password did not change. It is `false` for a brand new account.
+- Registering again with an email whose account is still UNVERIFIED does not change its name or password (the first registration keeps them, so a stranger cannot take over someone's email). It only retires the old codes and sends a new one, like resend; the response is a 201 with the same `user.id` and `alreadyPending: true`. (If the email send fails, the 502 does not carry this flag.)
 Errors:
 | Status | `error.code` | When |
 |---|---|---|
