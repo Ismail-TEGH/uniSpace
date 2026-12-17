@@ -45,7 +45,7 @@ export default function RegisterHero() {
         {points.map((p) => (
           <div key={p.title} className="flex items-start gap-3.5 rounded-[14px] border border-line bg-surface p-4">
             <span className="flex size-10 flex-none items-center justify-center rounded-control bg-blue-soft">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D5FD1" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="text-blue">
                 {p.icon}
               </svg>
             </span>

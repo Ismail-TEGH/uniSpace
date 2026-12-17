@@ -15,7 +15,7 @@ Registration and resend email a 6-digit code. With Gmail SMTP (a personal addres
 ## Decision
 `mail.service.js` reads `SMTP_HOST`, `SMTP_PORT` and `SMTP_SECURE` from `.env` (defaults: `smtp.gmail.com`, `465`, `true`), with `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`. Brevo is the main provider (`smtp-relay.brevo.com`, `587`, `false`). Gmail SMTP stays as a fallback by changing `.env` only (leave the three variables empty): same Nodemailer code. Timeouts stay for every provider: connection 10 s, greeting 10 s, socket 15 s, so a hang becomes `502 EMAIL_SEND_FAILED` instead of a reset.
 
-For local work only, `DEV_LOG_OTP=true` also prints `[dev] OTP for <email>: <code>` in the backend console, and only when `NODE_ENV` is not `production`. Both conditions are required, so a missing `NODE_ENV` on a server cannot leak codes by itself.
+For local work only, `DEV_LOG_OTP=true` also prints `[dev] OTP for <email>: <code>` in the backend console, and only when `NODE_ENV` is exactly `development` (an unset `NODE_ENV`, common on servers, does not count; changed after the UC-01 review). Both conditions are required, so a missing `NODE_ENV` on a server cannot leak codes by itself. Locally, set `NODE_ENV=development` and `DEV_LOG_OTP=true` in `backend/.env`.
 
 ## Why
 - Only configuration changes between providers, so switching (or rolling back) is an `.env` or Render variable edit.
