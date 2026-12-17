@@ -3,7 +3,8 @@ import 'dotenv/config';
 import app from './app.js';
 
 // Only what the app cannot run without. Add a name here when a feature truly needs it.
-const critical = ['DATABASE_URL'];
+// OTP_SECRET: without it every register, resend and verify would fail with a 500.
+const critical = ['DATABASE_URL', 'OTP_SECRET'];
 const missing = critical.filter((name) => !process.env[name]);
 if (missing.length > 0) {
   throw new Error(`Missing ${missing.join(', ')} in backend/.env. See backend/.env.example.`);

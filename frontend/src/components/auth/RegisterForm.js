@@ -37,7 +37,7 @@ function checkForm({ fullName, email, password, confirm, agreed }) {
 }
 
 const MAIL_ICON = (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64708A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-slate-400">
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <path d="m3 7 9 6 9-6" />
   </svg>

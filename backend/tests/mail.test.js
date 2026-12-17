@@ -66,6 +66,18 @@ describe('dev OTP log', () => {
     expect(devLines()).toHaveLength(0);
   });
 
+  test('does not log when NODE_ENV is unset or not "development", even with DEV_LOG_OTP=true', async () => {
+    process.env.DEV_LOG_OTP = 'true'; // NODE_ENV is unset here (the setup clears it)
+    let mail = await loadMail();
+    await mail.sendOtpEmail('ali@uog.edu.pk', '123456');
+    expect(devLines()).toHaveLength(0);
+
+    process.env.NODE_ENV = 'staging';
+    mail = await loadMail();
+    await mail.sendOtpEmail('ali@uog.edu.pk', '123456');
+    expect(devLines()).toHaveLength(0);
+  });
+
   test('never logs in production, even with DEV_LOG_OTP=true', async () => {
     process.env.NODE_ENV = 'production';
     process.env.DEV_LOG_OTP = 'true';

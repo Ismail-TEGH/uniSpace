@@ -36,9 +36,10 @@ const getTransporter = () => (transporter ??= createTransporter());
 
 // Throws if the email could not be sent; the caller decides what that means (never swallowed here).
 export async function sendOtpEmail(to, code) {
-  // Local development helper: needs BOTH a non-production NODE_ENV and DEV_LOG_OTP=true.
+  // Local development helper: needs BOTH NODE_ENV=development and DEV_LOG_OTP=true.
+  // An unset NODE_ENV (common on servers) does not count as development.
   // Logged before sending, so the code is visible even if SMTP is down.
-  if (process.env.NODE_ENV !== 'production' && process.env.DEV_LOG_OTP === 'true') {
+  if (process.env.NODE_ENV === 'development' && process.env.DEV_LOG_OTP === 'true') {
     console.log(`[dev] OTP for ${to}: ${code}`);
   }
   await getTransporter().sendMail({
