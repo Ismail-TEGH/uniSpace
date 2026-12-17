@@ -1,7 +1,7 @@
 # UniSpace progress
 
 ## Current
-- Use case: none. UC-01 is finished (branch `feat/UC-01-registration`, PR not opened yet: see "Done").
+- Use case: none. UC-01 is finished and merged (PRs #2 and #3; see "Done").
 - UC-01 follow-ups (small, not in a task yet):
   - Add the university name to the `POST /api/auth/register` response (and `api-contract.md`), so the register page can show "University detected: University of Gujrat" as in `register--email-already-exists`.
   - Frontend tests (decide after Build 1): no test runner on the frontend yet; adding Vitest and Testing Library needs a new package, so it needs approval.
@@ -56,6 +56,6 @@ Build 3 – Dashboard and Smart Virtual Room
 ## Done
 | Use case | Date | PR |
 |---|---|---|
-| UC-01 Registration and Email Verification | 2026-12-15 | not opened yet |
+| UC-01 Registration and Email Verification | 2026-12-15 | #2, #3 |
 
 
