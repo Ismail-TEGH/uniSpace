@@ -68,6 +68,7 @@ export default function VerifyForm() {
   const [view, setView] = useState("enter"); // enter | expired | locked | done
   const [notice, setNotice] = useState(null); // { kind, title?, text, invalid? }
   const [sendFailed, setSendFailed] = useState(params.get("sent") === "0");
+  const alreadyPending = params.get("pending") === "1"; // set by the register page (api-contract: alreadyPending)
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [resentAt, setResentAt] = useState(null); // set when a resend succeeds on this page
@@ -267,6 +268,15 @@ export default function VerifyForm() {
         </p>
         <Link href="/register" className="mt-1.5 inline-block text-sm font-semibold text-blue hover:text-navy">Change email</Link>
       </div>
+
+      {alreadyPending && (
+        <Notice kind="info" title="You already started registering with this email.">
+          We sent a new code. Your password is the one you chose the first time. If you forgot it, verify your email first,
+          then use{" "}
+          {/* /forgot-password is a placeholder until UC-24. */}
+          <Link href="/forgot-password" className="font-semibold text-blue hover:text-navy">Forgot password</Link>.
+        </Notice>
+      )}
 
       {sendFailed && !expired && (
         <Notice kind="warning" title="We couldn't send the email.">

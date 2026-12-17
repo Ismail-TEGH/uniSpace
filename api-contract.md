@@ -33,8 +33,9 @@ Screens: register, register--personal-email-error, register--email-already-exist
 Auth: none
 Request: `{ "fullName": "string 2-100", "email": "string", "password": "string 8-72, at least one letter and one digit" }`
 - The server trims and lower-cases `email` (` Ali@UOG.edu.pk ` = `ali@uog.edu.pk`). The university comes from the email domain.
-201 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "UNVERIFIED" } }`
-- Registering again with an email whose account is still UNVERIFIED replaces its name and password and sends a new code; the response is the same 201.
+201 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "UNVERIFIED" }, "alreadyPending": false }`
+- `alreadyPending` is `true` when an UNVERIFIED account for this email already existed (see below), so the verify page can tell the student their password did not change. It is `false` for a brand new account.
+- Registering again with an email whose account is still UNVERIFIED does not change its name or password (the first registration keeps them, so a stranger cannot take over someone's email). It only retires the old codes and sends a new one, like resend; the response is a 201 with the same `user.id` and `alreadyPending: true`. (If the email send fails, the 502 does not carry this flag.)
 Errors:
 | Status | `error.code` | When |
 |---|---|---|
@@ -44,7 +45,7 @@ Errors:
 | 422 | `DOMAIN_NOT_APPROVED` | any other domain that is not in the approved list |
 | 422 | `UNIVERSITY_INACTIVE` | the domain or its university is switched off |
 | 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP |
-| 502 | `EMAIL_SEND_FAILED` | the account is saved but the code email failed; the student can request a new code (resend, task 5) |
+| 502 | `EMAIL_SEND_FAILED` | the account is saved but the code email failed; the student can request a new code (`POST /api/auth/resend-otp`) |
 Side effects: a 6-digit code (valid 10 minutes) is emailed after the database commit. The code is never in the response.
 Screens: `register`, `register--personal-email-error`, `register--email-already-exists`, `register--university-not-on-unispace`
 

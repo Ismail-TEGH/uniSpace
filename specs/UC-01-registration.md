@@ -14,7 +14,7 @@ Source: `docs/srs/use-cases/UC-01-registration-and-email-verification.md` · Req
   - OTP: 6 digits, stored only as a hash, expires after 10 minutes, `attempts` 0 to 5; the 5th wrong attempt locks it.
   - Welcome bonus is granted once (ledger key `welcome:<userId>`) and in the same transaction as the wallet and the verification.
   - Emails are sent after the transaction commits.
-  - Registering again with an email whose account is still unverified replaces its name and password and sends a new OTP. A verified email returns `EMAIL_EXISTS`.
+  - Registering again with an email whose account is still unverified keeps the existing name and password, retires the old codes and sends a new OTP (same as resend), with a 201 that has `alreadyPending: true`; the verify page then tells the student their password is the one chosen the first time and, if forgotten, to verify and then use Forgot password (`/forgot-password`, built in UC-24). A verified email returns `EMAIL_EXISTS`.
 - Out of scope
   - Login, sessions, JWT cookies (UC-02).
   - Password reset (UC-24), profile setup (UC-03).
@@ -63,7 +63,7 @@ Source: `docs/srs/use-cases/UC-01-registration-and-email-verification.md` · Req
 
 ## Decisions
 - Validation library: **zod** · express-validator and hand-written rejected · reusable schemas for all use cases, clear per-field errors, one small package.
-- Unverified duplicate email: **re-register overwrites** the unverified account (new name, new password, new OTP) · always-409 and resend-only rejected · stops a stranger from squatting a student's email, and needs no cleanup job.
+- Unverified duplicate email: **re-register keeps the first name and password and only sends a new code** (same 201) · overwriting the account (the first version of this spec) and always-409 rejected · overwriting let a stranger who knew the email register it with their own password, so the real owner, verifying with the code in their inbox, would activate an account the stranger could log in to (found in the UC-01 review). Keeping the first password also needs no cleanup job, and a student who forgot their password uses UC-24.
 - After verify: **no session in UC-01**; verify-otp activates the account and creates the wallet, and the frontend sends the student to `/login` · issuing JWT cookies now rejected · login and tokens belong to UC-02. **In UC-02, change `verify-otp` to also sign the student in (set the JWT cookies) and redirect to profile setup (step 3 of 3)**, so the final flow matches the design: register → verify → profile setup. Recorded in `PROGRESS.md` under UC-02.
 - Welcome bonus and universities: bonus comes from **`setting.welcome_bonus`**; universities and domains come from the **seed** until UC-19 · hard-coded constant rejected · follows the SRS and avoids rework (see `docs/decisions/0002-settings-table-and-seed.md`).
 - Test university domain: **`test.unispace.example`** · `.dev` rejected · `.example` is reserved and can never be a real domain, so tests cannot reach a real mailbox. Email is also mocked in tests.
@@ -80,7 +80,7 @@ Source: `docs/srs/use-cases/UC-01-registration-and-email-verification.md` · Req
 ## Tasks
 - [x] 1. Schema and migration: Prisma models and enums for the 7 tables, raw SQL for Table 3.24 constraints (`chk_user_scope`, `chk_otp_attempts`, `chk_balance`, ledger `amount > 0`, append-only trigger; `chk_otp_purpose` is the Postgres enum and composite FKs are in the Prisma schema); run `npm run migrate:test`. (Ask before applying.) Done: migrations `uc01_tables` and `uc01_constraints`, tests in `backend/tests/schema.test.js`.
 - [x] 2. Seed script `prisma/seed.js`: `welcome_bonus`, University of Gujrat with `uog.edu.pk`, Test University with `test.unispace.example` (dev and test only). Run twice to prove it is safe. (Package: none; `npm run seed` script.) Done: `npm run seed` (real data, safe for production) and `npm run seed:dev` (adds Test University); tests in `backend/tests/seed.test.js`.
-- [x] 3. `POST /api/auth/register`: zod validator, domain check, bcrypt, unverified overwrite, OTP created and hashed, email sent after commit (mail service via nodemailer), rate limit, `api-contract.md` entry. (Packages: zod, bcryptjs, nodemailer, express-rate-limit.) Done: tests in `backend/tests/register.test.js`; extra files `validate.middleware.js` and `rateLimit.middleware.js` approved.
+- [x] 3. `POST /api/auth/register`: zod validator, domain check, bcrypt, unverified re-register (keeps name and password, new OTP; changed after the review), OTP created and hashed, email sent after commit (mail service via nodemailer), rate limit, `api-contract.md` entry. (Packages: zod, bcryptjs, nodemailer, express-rate-limit.) Done: tests in `backend/tests/register.test.js`; extra files `validate.middleware.js` and `rateLimit.middleware.js` approved.
 - [x] 4. `POST /api/auth/verify-otp`: lock user then OTP, attempts and lock, wallet and welcome bonus in one transaction, `api-contract.md` entry. Done: tests in `backend/tests/verify-otp.test.js`. No unused code gives `OTP_INVALID` (use resend); only `attempts >= 5` gives `OTP_LOCKED`.
 - [x] 5. `POST /api/auth/resend-otp`: cooldown, hourly cap, supersede old codes, `api-contract.md` entry. Done: tests in `backend/tests/resend-otp.test.js`. Added a per-IP limiter (10 per 15 min) before the per-email limiters (1 per 60 s, 5 per hour); 502 `EMAIL_SEND_FAILED` on mail failure; old-code and new-code logic shared with register through `replaceOtp`.
 - [x] 6. Frontend register page (`/register`): form, client checks, the four error states from the API codes. Done: client checks copy `auth.validator.js` exactly; on 201 (and on `EMAIL_SEND_FAILED`, with `&sent=0`) it goes to `/verify-email?email=<email>`; the terms box starts unticked. `npm run lint` and `npm run build` pass; no frontend tests yet (see PROGRESS.md).
@@ -93,7 +93,7 @@ Source: `docs/srs/use-cases/UC-01-registration-and-email-verification.md` · Req
 - [ ] Given `x@unknown.edu`, when registering, then 422 `DOMAIN_NOT_APPROVED`.
 - [ ] Given an inactive university or domain, when registering, then 422 `UNIVERSITY_INACTIVE`.
 - [ ] Given a verified account, when registering with its email, then 409 `EMAIL_EXISTS`.
-- [ ] Given an unverified account, when registering again, then the name and password are replaced, a new OTP is sent and no second user row exists.
+- [ ] Given an unverified account, when registering again with a different name and password, then they are NOT replaced, a new OTP is sent, no second user row exists, and after verifying the original password is the one stored.
 - [ ] Given a correct OTP within 10 minutes, when verifying, then the user is ACTIVE and verified, a wallet with the bonus exists and one `welcome:<userId>` ledger entry exists.
 - [ ] Given a wrong OTP, when verifying, then 422 `OTP_INVALID` and `attempts` goes up by one.
 - [ ] Given 5 wrong attempts, when the right code is then sent, then 422 `OTP_LOCKED`.
@@ -106,7 +106,7 @@ Source: `docs/srs/use-cases/UC-01-registration-and-email-verification.md` · Req
 ## Tests required
 - Email normalization → `" Ali@UOG.edu.pk "` is stored as `ali@uog.edu.pk`; two spellings collide as one account.
 - Domain approval → approved domain assigns the right `universityId`; unknown, personal, inactive domain and inactive university are rejected with the right codes and nothing is saved.
-- Duplicate email → verified account gives 409 `EMAIL_EXISTS`; unverified account is overwritten with a new OTP and still one row; two parallel registers of one email do not give a 500.
+- Duplicate email → verified account gives 409 `EMAIL_EXISTS`; unverified account keeps its name and password, gets a new OTP and is still one row (verify afterwards: the original password is stored); two parallel registers of one email do not give a 500.
 - Password hashing → stored `passwordHash` is bcrypt with cost 12 and differs from the password; weak passwords give 400 with `fields.password`.
 - OTP storage → only the hash is in the database; the plain code is never stored or returned by the API.
 - OTP expiry → fake timers: valid at 9:59, `OTP_EXPIRED` at 10:01.
