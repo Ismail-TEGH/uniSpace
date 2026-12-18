@@ -1,5 +1,7 @@
 import { rateLimit } from 'express-rate-limit';
 import {
+  LOGIN_EMAIL_RATE_LIMIT,
+  LOGIN_IP_RATE_LIMIT,
   REGISTER_RATE_LIMIT,
   RESEND_COOLDOWN_LIMIT,
   RESEND_HOURLY_LIMIT,
@@ -30,3 +32,5 @@ export const verifyLimiter = makeLimiter(VERIFY_RATE_LIMIT);
 export const resendIpLimiter = makeLimiter(RESEND_IP_RATE_LIMIT);
 export const resendCooldownLimiter = makeLimiter(RESEND_COOLDOWN_LIMIT, byEmail);
 export const resendHourlyLimiter = makeLimiter(RESEND_HOURLY_LIMIT, byEmail);
+export const loginIpLimiter = makeLimiter(LOGIN_IP_RATE_LIMIT);
+export const loginEmailLimiter = makeLimiter(LOGIN_EMAIL_RATE_LIMIT, byEmail);

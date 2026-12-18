@@ -1,6 +1,6 @@
 // Business rules for registration and email verification (UC-01).
 import bcrypt from 'bcryptjs';
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import prisma from '../db/index.js';
 import ApiError from '../utils/ApiError.js';
 import {
@@ -156,6 +156,36 @@ export async function resendOtp({ email }) {
       );
     }
   }
+}
+
+// A real bcrypt hash of a random string, made once at the same cost as real hashes. An unknown
+// email is compared against it, so "no such account" takes as long as "wrong password".
+const DUMMY_HASH = bcrypt.hashSync(randomBytes(16).toString('hex'), BCRYPT_COST);
+
+// Order of checks (spec): find the account, check the password, and only then the account state.
+// A wrong password never reveals whether the account is unverified, suspended or in an inactive university.
+export async function login({ email, password }) {
+  const user = await prisma.userAccount.findUnique({
+    where: { email },
+    include: { university: { select: { isActive: true } } },
+  });
+
+  const passwordOk = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
+  if (!user || !passwordOk) {
+    throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is not correct');
+  }
+
+  if (!user.isVerified) {
+    throw new ApiError(403, 'ACCOUNT_NOT_VERIFIED', 'Verify your email before logging in');
+  }
+  if (user.status === 'SUSPENDED') {
+    throw new ApiError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended');
+  }
+  // The admin has no university (Req 39), so only students are checked.
+  if (user.role === 'STUDENT' && !user.university?.isActive) {
+    throw new ApiError(403, 'UNIVERSITY_INACTIVE', 'This university is not active right now');
+  }
+  return user;
 }
 
 // Failures the verify transaction can report. They are returned (not thrown) inside the transaction,

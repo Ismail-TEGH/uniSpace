@@ -49,6 +49,25 @@ Errors:
 Side effects: a 6-digit code (valid 10 minutes) is emailed after the database commit. The code is never in the response.
 Screens: `register`, `register--personal-email-error`, `register--email-already-exists`, `register--university-not-on-unispace`
 
+### POST /api/auth/login  (UC-02)
+Auth: none
+Request: `{ "email": "string", "password": "string, 1-72 characters" }`
+- The server trims and lower-cases `email`. The register password rules are not applied here.
+200 data: `{ "user": { "id": "uuid", "fullName": "Ali Khan", "email": "ali@uog.edu.pk", "role": "STUDENT", "universityId": "uuid or null (admin)" } }`
+- No token in the body. The server sets two cookies: `access` (15 min, path `/`) and `refresh` (7 days, path `/api/auth`). Both are `HttpOnly`, `SameSite=Lax`, and `Secure` in production. Tokens are HS256 JWTs; `universityId` and `role` inside come from the database.
+- Check order: input, find the account, check the password, then the account state. A wrong password never reveals the state of the account.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email format or empty password; `error.fields` has `email` and/or `password` |
+| 401 | `INVALID_CREDENTIALS` | wrong password or unknown email (same message for both) |
+| 403 | `ACCOUNT_NOT_VERIFIED` | correct password, email not verified (no code is sent; use `POST /api/auth/resend-otp`) |
+| 403 | `ACCOUNT_SUSPENDED` | correct password, account suspended |
+| 403 | `UNIVERSITY_INACTIVE` | correct password, the student's university is switched off (not checked for the admin) |
+| 429 | `RATE_LIMITED` | more than 20 requests in 15 minutes from one IP, or more than 10 for the same email |
+Notes: limits are counted in memory and reset when the server restarts. No cookie is set on any error.
+Screens: `log-in`, `log-in--wrong-password`, `log-in--unverified-account`, `log-in--suspended-account`, `log-in--university-inactive`
+
 ### POST /api/auth/verify-otp  (UC-01)
 Auth: none
 Request: `{ "email": "string", "code": "string, exactly 6 digits" }`

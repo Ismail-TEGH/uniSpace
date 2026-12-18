@@ -1,13 +1,13 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-02 Login and Session Management, spec written (`specs/UC-02-login-and-session-management.md`, branch `feat/UC-02-login`); review and commit the spec (7 tasks; task 1 is the `token_version` migration), then `/task UC-02 1`. UC-01 is finished and merged (PRs #2 to #5; see "Done").
+- Use case: UC-02 Login and Session Management (`specs/UC-02-login-and-session-management.md`, branch `feat/UC-02-login`). Task 1 done (`user_account.token_version` column and migration, applied to dev and test; 3 new tests, 91 backend tests pass). Task 2 done (`POST /api/auth/login`, `src/utils/session.js` with HS256 sign/verify and cookie helpers, login limiters, `jsonwebtoken` added; 109 backend tests pass). Before running the server or trying login by hand, add `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (two different random strings) to your local `backend/.env` and to Render; the server now refuses to start without them. Next: task 3, auth middleware, refresh, logout, me (asks before adding `cookie-parser`). UC-01 is finished and merged (PRs #2 to #5; see "Done").
 - UC-01 follow-ups (small, not in a task yet):
   - Add the university name to the `POST /api/auth/register` response (and `api-contract.md`), so the register page can show "University detected: University of Gujrat" as in `register--email-already-exists`.
   - Frontend tests (decide after Build 1): no test runner on the frontend yet; adding Vitest and Testing Library needs a new package, so it needs approval.
   - UC-01 acceptance criteria that need a person (register, verify in the browser, resend, lock, redirect) are to be run by hand before the PR is merged.
 - Test tip: Neon free tier wakes slowly, so the first requests of a run can exceed Prisma's 5 s transaction timeout or Vitest's 5 s/10 s defaults and fail (not a code bug). Rerun, or use `npx vitest run --testTimeout=60000 --hookTimeout=60000`.
-- Notes: Every response uses the `{ statusCode, data, message, success }` envelope. 86 backend tests pass (run in Neon test branch). Email goes through Brevo SMTP configured from `.env` (decision 0003, `npm run smtp:test -- <email>`); `DEV_LOG_OTP=true` with `NODE_ENV=development` (both in your local `backend/.env`) prints the OTP in the dev terminal only. The server now refuses to start without `OTP_SECRET`. A repeat registration of an UNVERIFIED email keeps the first name and password and only sends a new code (found in the UC-01 review).
+- Notes: Every response uses the `{ statusCode, data, message, success }` envelope. 91 backend tests pass (run in Neon test branch). Email goes through Brevo SMTP configured from `.env` (decision 0003, `npm run smtp:test -- <email>`); `DEV_LOG_OTP=true` with `NODE_ENV=development` (both in your local `backend/.env`) prints the OTP in the dev terminal only. The server now refuses to start without `OTP_SECRET`. A repeat registration of an UNVERIFIED email keeps the first name and password and only sends a new code (found in the UC-01 review).
 
 ## Before deploy
 - **Trust proxy (Render):** `backend/src/app.js` uses `trust proxy 1`. Behind Vercel's `/api` rewrite and then Render there may be two proxies, so `req.ip` could be Vercel's address and every student would share one rate-limit bucket (10 registers or verifies per 15 minutes for everyone). On staging, log `req.ip` for a request from the browser. If it is not the student's IP, change the trust-proxy value (or read the client IP from `X-Forwarded-For`) and document it. Affects `registerLimiter`, `verifyLimiter`, `resendIpLimiter`.
@@ -17,7 +17,7 @@
 - Login also uses per-IP rate limits, so the trust-proxy check above affects `loginIpLimiter` too.
 
 ## Next
-1. Review and commit `specs/UC-02-login-and-session-management.md` (7 tasks), then `/task UC-02 1` (schema: `user_account.token_version` and its migration; it asks before applying). Then task 2 login (asks before adding `jsonwebtoken`), task 3 middleware, refresh, logout, me (asks before adding `cookie-parser`). The `verify-otp` sign-in is task 4.
+1. `/task UC-02 3` middleware, refresh, logout, me (asks before adding `cookie-parser`). The `verify-otp` sign-in is task 4.
 2. UC-02 also needs: real pages behind the placeholder `#` links (Help Center and Contact Help Center, Terms of Service, Privacy Policy) in `AuthShell`, `RegisterForm`, `VerifyForm`, or keep them as placeholders and decide with the team.
 
 ## Build plan
