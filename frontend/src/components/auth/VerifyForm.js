@@ -91,10 +91,11 @@ export default function VerifyForm() {
     return () => clearInterval(id);
   }, []);
 
-  // After success, show the message for a moment, then go to login (UC-02 changes this).
+  // After success the server has already signed the student in (cookies set by verify-otp),
+  // so show the message for a moment, then go to the dashboard. UC-03 will send them to profile setup.
   useEffect(() => {
     if (view !== "done") return;
-    const id = setTimeout(() => router.push("/login"), REDIRECT_DELAY_MS);
+    const id = setTimeout(() => router.push("/dashboard"), REDIRECT_DELAY_MS);
     return () => clearTimeout(id);
   }, [view, router]);
 
@@ -213,9 +214,9 @@ export default function VerifyForm() {
         </div>
         <div role="status" className="text-center">
           <h1 className="font-display text-[28px] font-extrabold text-navy">Email verified</h1>
-          <p className="mt-2 text-[15px] leading-normal text-slate-500">Your account is ready. Taking you to log in…</p>
+          <p className="mt-2 text-[15px] leading-normal text-slate-500">Your account is ready. Taking you to your dashboard…</p>
         </div>
-        <Link href="/login" className="text-center text-sm font-semibold text-blue hover:text-navy">Go to Log In now</Link>
+        <Link href="/dashboard" className="text-center text-sm font-semibold text-blue hover:text-navy">Go to your dashboard now</Link>
       </Card>
     );
   }
