@@ -1,7 +1,7 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-02 Login and Session Management (`specs/UC-02-login-and-session-management.md`, branch `feat/UC-02-login`). Task 1 done (`user_account.token_version` column and migration, applied to dev and test; 3 new tests, 91 backend tests pass). Task 2 done (`POST /api/auth/login`, `src/utils/session.js` with HS256 sign/verify and cookie helpers, login limiters, `jsonwebtoken` added; 109 backend tests pass). Before running the server or trying login by hand, add `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (two different random strings) to your local `backend/.env` and to Render; the server now refuses to start without them. Next: task 3, auth middleware, refresh, logout, me (asks before adding `cookie-parser`). UC-01 is finished and merged (PRs #2 to #5; see "Done").
+- Use case: UC-02 Login and Session Management (`specs/UC-02-login-and-session-management.md`, branch `feat/UC-02-login`). Task 1 done (`user_account.token_version` column and migration, applied to dev and test; 3 new tests, 91 backend tests pass). Task 2 done (`POST /api/auth/login`, `src/utils/session.js` with HS256 sign/verify and cookie helpers, login limiters, `jsonwebtoken` added; 109 backend tests pass). Before running the server or trying login by hand, add `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (two different random strings) to your local `backend/.env` and to Render; the server now refuses to start without them. Task 3 done (`requireAuth` middleware, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `cookie-parser` added; 136 backend tests pass). Task 4 done (`verify-otp` sets the session cookies and returns the login user shape; 139 backend tests pass). Next: task 5, dev admin in `seed:dev`. UC-01 is finished and merged (PRs #2 to #5; see "Done").
 - UC-01 follow-ups (small, not in a task yet):
   - Add the university name to the `POST /api/auth/register` response (and `api-contract.md`), so the register page can show "University detected: University of Gujrat" as in `register--email-already-exists`.
   - Frontend tests (decide after Build 1): no test runner on the frontend yet; adding Vitest and Testing Library needs a new package, so it needs approval.
@@ -17,7 +17,7 @@
 - Login also uses per-IP rate limits, so the trust-proxy check above affects `loginIpLimiter` too.
 
 ## Next
-1. `/task UC-02 3` middleware, refresh, logout, me (asks before adding `cookie-parser`). The `verify-otp` sign-in is task 4.
+1. `/task UC-02 5` dev admin in `npm run seed:dev` (password from `SEED_ADMIN_PASSWORD`).
 2. UC-02 also needs: real pages behind the placeholder `#` links (Help Center and Contact Help Center, Terms of Service, Privacy Policy) in `AuthShell`, `RegisterForm`, `VerifyForm`, or keep them as placeholders and decide with the team.
 
 ## Build plan

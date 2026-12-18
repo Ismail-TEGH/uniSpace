@@ -11,6 +11,7 @@ import {
   PERSONAL_EMAIL_DOMAINS,
   WELCOME_BONUS_KEY,
 } from '../constants.js';
+import { verifyRefreshToken } from '../utils/session.js';
 import { sendOtpEmail } from './mail.service.js';
 
 // 6 random digits from a cryptographic source (not Math.random), zero-padded.
@@ -175,6 +176,12 @@ export async function login({ email, password }) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is not correct');
   }
 
+  assertCanSignIn(user);
+  return user;
+}
+
+// The account-state checks, shared by login and refresh (Req 39: refresh checks them again).
+function assertCanSignIn(user) {
   if (!user.isVerified) {
     throw new ApiError(403, 'ACCOUNT_NOT_VERIFIED', 'Verify your email before logging in');
   }
@@ -185,7 +192,62 @@ export async function login({ email, password }) {
   if (user.role === 'STUDENT' && !user.university?.isActive) {
     throw new ApiError(403, 'UNIVERSITY_INACTIVE', 'This university is not active right now');
   }
+}
+
+const unauthorized = () => new ApiError(401, 'UNAUTHORIZED', 'Please log in again');
+
+// Checks the refresh cookie and returns the user to re-issue cookies for. The database decides
+// role and universityId again, so a change since login (or a suspension) takes effect here.
+export async function refresh(token) {
+  if (!token) throw unauthorized();
+  let payload;
+  try {
+    payload = verifyRefreshToken(token);
+  } catch {
+    throw unauthorized(); // expired, tampered, or signed with another secret (an access token)
+  }
+
+  const user = await prisma.userAccount.findUnique({
+    where: { id: payload.sub },
+    include: { university: { select: { isActive: true } } },
+  });
+  // A version mismatch means logout, suspension or a password change ended this token.
+  if (!user || !user.isVerified || user.tokenVersion !== payload.tv) throw unauthorized();
+  assertCanSignIn(user);
   return user;
+}
+
+// Ends every refresh token of the user with one atomic increment. Only a token whose version is still
+// current may do it, so a stale copy cannot be replayed to log the user out again. Never throws on a
+// bad cookie: logout always succeeds from the browser's point of view.
+export async function logout(token) {
+  if (!token) return;
+  let payload;
+  try {
+    payload = verifyRefreshToken(token, { ignoreExpiration: true });
+  } catch {
+    return;
+  }
+  await prisma.userAccount.updateMany({
+    where: { id: payload.sub, tokenVersion: payload.tv },
+    data: { tokenVersion: { increment: 1 } },
+  });
+}
+
+export async function getMe(userId) {
+  const user = await prisma.userAccount.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      role: true,
+      university: { select: { name: true } },
+    },
+  });
+  if (!user) throw unauthorized();
+  const { university, ...rest } = user;
+  return { user: { ...rest, universityName: university?.name ?? null } };
 }
 
 // Failures the verify transaction can report. They are returned (not thrown) inside the transaction,
@@ -257,12 +319,13 @@ export async function verifyOtp({ email, code }) {
         },
       });
     }
-    return { user: { id: verified.id, email: verified.email, status: verified.status } };
+    return { user: verified };
   });
 
   if (outcome.failure) {
     const [status, message] = VERIFY_FAILURES[outcome.failure];
     throw new ApiError(status, outcome.failure, message);
   }
-  return { user: outcome.user };
+  // The full row (with role, universityId, tokenVersion) so the controller can sign the student in.
+  return outcome.user;
 }

@@ -1,6 +1,7 @@
 // UC-01 task 4: POST /api/auth/verify-otp. The mail service is mocked; the code is read from the mock call.
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
 import { ipKeyGenerator } from 'express-rate-limit';
 import app from '../src/app.js';
 import prisma from '../src/db/index.js';
@@ -9,6 +10,8 @@ import { sendOtpEmail } from '../src/services/mail.service.js';
 
 vi.mock('../src/services/mail.service.js', () => ({ sendOtpEmail: vi.fn() }));
 vi.stubEnv('OTP_SECRET', 'test-secret-for-vitest');
+vi.stubEnv('JWT_ACCESS_SECRET', 'test-access-secret-for-vitest');
+vi.stubEnv('JWT_REFRESH_SECRET', 'test-refresh-secret-for-vitest');
 
 const IP = '10.0.0.2';
 const EMAIL = 'ali@uog.edu.pk';
@@ -58,7 +61,11 @@ describe('verify-otp: success', () => {
     const code = await registerAndGetCode();
     const res = await verify(code);
     expect(res.status).toBe(200);
-    expect(res.body.data.user).toMatchObject({ email: EMAIL, status: 'ACTIVE' });
+    expect(res.body.data.user).toMatchObject({
+      email: EMAIL,
+      fullName: 'Ali Khan',
+      role: 'STUDENT',
+    });
 
     const user = await userRow();
     expect(user).toMatchObject({ isVerified: true, status: 'ACTIVE' });
@@ -97,6 +104,95 @@ describe('verify-otp: success', () => {
     const wallets = await prisma.wallet.findMany({ include: { user: true } });
     const byEmail = Object.fromEntries(wallets.map((w) => [w.user.email, w.campusCredits]));
     expect(byEmail).toEqual({ [EMAIL]: 2, 'sara@uog.edu.pk': 5 });
+  });
+});
+
+describe('verify-otp: signs the student in', () => {
+  const cookieLine = (res, name) =>
+    (res.headers['set-cookie'] ?? []).find((c) => c.startsWith(`${name}=`));
+  const cookieValue = (res, name) => cookieLine(res, name).split(';')[0].split('=')[1];
+
+  test('correct code sets httpOnly access and refresh cookies; the body has the login user shape and no token', async () => {
+    const code = await registerAndGetCode();
+    const res = await verify(code);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Email verified. You are signed in.');
+
+    const user = await userRow();
+    expect(res.body.data).toEqual({
+      user: {
+        id: user.id,
+        fullName: 'Ali Khan',
+        email: EMAIL,
+        role: 'STUDENT',
+        universityId: user.universityId,
+      },
+    });
+    expect(JSON.stringify(res.body)).not.toContain(cookieValue(res, 'access'));
+
+    const access = cookieLine(res, 'access');
+    expect(access).toMatch(/HttpOnly/i);
+    expect(access).toMatch(/SameSite=Lax/i);
+    expect(access).toMatch(/Path=\/(;|$)/);
+    expect(access).toMatch(/Max-Age=900/);
+    const refresh = cookieLine(res, 'refresh');
+    expect(refresh).toMatch(/HttpOnly/i);
+    expect(refresh).toMatch(/Path=\/api\/auth/);
+    expect(refresh).toMatch(/Max-Age=604800/);
+
+    // The ids and role come from the database row, not from the request.
+    const accessPayload = jwt.verify(cookieValue(res, 'access'), process.env.JWT_ACCESS_SECRET);
+    expect(accessPayload).toMatchObject({
+      sub: user.id,
+      role: 'STUDENT',
+      universityId: user.universityId,
+    });
+    const refreshPayload = jwt.verify(cookieValue(res, 'refresh'), process.env.JWT_REFRESH_SECRET);
+    expect(refreshPayload).toMatchObject({ sub: user.id, tv: user.tokenVersion });
+  });
+
+  test('the new cookies work: /me with the access cookie, refresh with the refresh cookie', async () => {
+    const res = await verify(await registerAndGetCode());
+    const access = `access=${cookieValue(res, 'access')}`;
+    const refresh = `refresh=${cookieValue(res, 'refresh')}`;
+
+    const me = await request(app).get('/api/auth/me').set('Cookie', access);
+    expect(me.status).toBe(200);
+    expect(me.body.data.user.email).toBe(EMAIL);
+
+    const refreshed = await request(app).post('/api/auth/refresh').set('Cookie', refresh);
+    expect(refreshed.status).toBe(200);
+  });
+
+  test('wrong, expired, locked, unknown and already-verified attempts set no cookie', async () => {
+    const code = await registerAndGetCode();
+
+    const wrong = await verify(wrongCode(code));
+    expect(wrong.status).toBe(422);
+    expect(wrong.headers['set-cookie']).toBeUndefined();
+
+    const unknown = await verify(code, 'nobody@uog.edu.pk');
+    expect(unknown.status).toBe(422);
+    expect(unknown.headers['set-cookie']).toBeUndefined();
+
+    for (let i = 0; i < 4; i += 1) await verify(wrongCode(code)); // reaches 5 wrong codes
+    const locked = await verify(code);
+    expect(locked.body.error.code).toBe('OTP_LOCKED');
+    expect(locked.headers['set-cookie']).toBeUndefined();
+
+    const fresh = await registerAndGetCode('sara@uog.edu.pk');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+    const expired = await verify(fresh, 'sara@uog.edu.pk');
+    expect(expired.body.error.code).toBe('OTP_EXPIRED');
+    expect(expired.headers['set-cookie']).toBeUndefined();
+    vi.useRealTimers();
+
+    const again = await registerAndGetCode('omar@uog.edu.pk');
+    expect((await verify(again, 'omar@uog.edu.pk')).status).toBe(200);
+    const second = await verify(again, 'omar@uog.edu.pk');
+    expect(second.body.error.code).toBe('ALREADY_VERIFIED');
+    expect(second.headers['set-cookie']).toBeUndefined();
   });
 });
 

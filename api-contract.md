@@ -68,12 +68,45 @@ Errors:
 Notes: limits are counted in memory and reset when the server restarts. No cookie is set on any error.
 Screens: `log-in`, `log-in--wrong-password`, `log-in--unverified-account`, `log-in--suspended-account`, `log-in--university-inactive`
 
+### POST /api/auth/refresh  (UC-02)
+Auth: the `refresh` cookie (the browser sends it automatically; it is only sent to `/api/auth/*`)
+Request: no body
+200 data: `null`. The server sets new `access` and `refresh` cookies (same flags as login). The refresh cookie is re-issued with a fresh 7 days and the user's current `token_version`.
+- The user's state is checked again (verified, not suspended, university active), and `role` and `universityId` in the new access token are read from the database again.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | cookie missing, expired, tampered or an access token; the user no longer exists or is unverified; the token's version is older than the user's `token_version` (after logout, suspension or a password change) |
+| 403 | `ACCOUNT_SUSPENDED` | the account was suspended after login |
+| 403 | `UNIVERSITY_INACTIVE` | the student's university was switched off after login |
+Notes: on every error both cookies are cleared, so the frontend sends the student to `/login`. No rate limit. A refresh token that was already used stays valid until it expires or the version changes (no per-token reuse detection).
+Screens: none (called by `src/lib/api.js` after a 401)
+
+### POST /api/auth/logout  (UC-02)
+Auth: none needed (reads the `refresh` cookie if there is one)
+Request: no body
+200 data: `null`. Always 200. Both cookies are cleared (same name and path as when set).
+- If the refresh cookie has a valid signature (an expired one is accepted) and its version is still current, the user's `token_version` goes up by 1, which ends every refresh token of that user on every device. With no cookie, a tampered cookie or an already-outdated version, it only clears cookies and changes nothing.
+Notes: an access token already issued keeps working until it expires (at most 15 minutes).
+Screens: placeholder `/dashboard` (Logout button)
+
+### GET /api/auth/me  (UC-02)
+Auth: the `access` cookie
+Request: none
+200 data: `{ "user": { "id": "uuid", "fullName": "Ali Khan", "email": "ali@uog.edu.pk", "role": "STUDENT", "universityName": "University of Gujrat or null (admin)" } }`
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | cookie missing, expired or tampered; a refresh token; the user no longer exists |
+Notes: the user is the one in the token; nothing in the body or query can pick another user. The frontend calls refresh once on a 401 and retries.
+Screens: placeholder `/dashboard`
+
 ### POST /api/auth/verify-otp  (UC-01)
 Auth: none
 Request: `{ "email": "string", "code": "string, exactly 6 digits" }`
 - The server trims and lower-cases `email`, same as register.
-200 data: `{ "user": { "id": "uuid", "email": "ali@uog.edu.pk", "status": "ACTIVE" } }`
-- No session or cookie yet (UC-02 will sign the student in here). The frontend sends the student to `/login`.
+200 data: `{ "user": { "id": "uuid", "fullName": "Ali Khan", "email": "ali@uog.edu.pk", "role": "STUDENT", "universityId": "uuid" } }` (message: "Email verified. You are signed in.")
+- Same user shape as `POST /api/auth/login`. The response also sets the `access` and `refresh` httpOnly cookies (same cookies and rules as login), only after the transaction below committed. The body has no token. Failed attempts (wrong, expired, locked, unknown email, already verified) set no cookie. The account is ACTIVE after this call.
 - In one transaction: the code is marked used, the account becomes ACTIVE and verified, a wallet is created with `setting.welcome_bonus` Campus Credits (default 2), and one ledger entry `welcome:<userId>` is written. The bonus is given once.
 Errors:
 | Status | `error.code` | When |

@@ -32,8 +32,9 @@ export const signRefreshToken = (user) =>
 // Pinning the algorithm stops a token signed with another one (or "none") from being accepted.
 export const verifyAccessToken = (token) =>
   jwt.verify(token, secret('JWT_ACCESS_SECRET'), { algorithms: [JWT_ALGORITHM] });
-export const verifyRefreshToken = (token) =>
-  jwt.verify(token, secret('JWT_REFRESH_SECRET'), { algorithms: [JWT_ALGORITHM] });
+// Logout passes { ignoreExpiration: true } so an old session can still sign out; the signature is always checked.
+export const verifyRefreshToken = (token, options = {}) =>
+  jwt.verify(token, secret('JWT_REFRESH_SECRET'), { algorithms: [JWT_ALGORITHM], ...options });
 
 // httpOnly: JavaScript cannot read it. lax: not sent on cross-site POSTs. secure: HTTPS only in production.
 const cookieOptions = (path) => ({
