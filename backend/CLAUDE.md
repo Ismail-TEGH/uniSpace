@@ -14,7 +14,8 @@ backend/
   src/db/index.js        the single Prisma client: import prisma from '../db/index.js'
   src/generated/prisma/  generated Prisma client: never edit, git-ignored
   src/routes/ controllers/ services/ validators/ middlewares/ jobs/
-  src/utils/             ApiError.js, ApiResponse.js
+  src/utils/             ApiError.js, ApiResponse.js, session.js (JWT and cookie helpers)
+  scripts/               one-off dev scripts (smtp-test.js)
   tests/                 setup.js + *.test.js
 ```
 File names: `user.routes.js`, `user.controller.js`, `booking.service.js`, `booking.validator.js`, `auth.middleware.js`. Create a folder or file only when the task needs it.
@@ -22,7 +23,7 @@ File names: `user.routes.js`, `user.controller.js`, `booking.service.js`, `booki
 ## Layers (fixed)
 `routes/` → `middlewares/` → `validators/` → `controllers/` → `services/` → Prisma (`src/db/index.js`)
 - **Routes** only wire a path to middlewares, a validator and one controller.
-- **Validators** reject bad input at the boundary with a 400 and field errors. Validation library: decided in the UC-01 spec (ask).
+- **Validators** reject bad input at the boundary with a 400 and field errors. Validation library: zod.
 - **Controllers** stay thin: read `req`, call one service, send an `ApiResponse`. No business rules, no Prisma.
 - **Services** hold every business rule and every Prisma query. One service per domain (auth, gig, booking, wallet, barter, review, dispute, notification, room).
 
@@ -63,7 +64,7 @@ Every response has the same shape (see `api-contract.md`):
 - `.env` is the Neon **dev** branch and `.env.test` is the Neon **test** branch. Three branches exist: dev, test and production. Production strings live only in Render's environment variables, never in a local file, so `migrate dev` can never touch production. Production gets its tables from `prisma migrate deploy` on deploy.
 - Both files are created by the user. Claude never reads or writes them.
 - Claude keeps only `backend/.env.example` up to date: variable names, no values.
-- `src/index.js` checks only the critical variables (today `DATABASE_URL`). Add a name there only when the app cannot run without it.
+- `src/index.js` checks only the critical variables (today `DATABASE_URL`, `OTP_SECRET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`). Add a name there only when the app cannot run without it.
 
 ## Jobs (node-cron, inside the backend)
 expireBookings (6-hour response window), remindStudents (24 h and 48 h), escalateUnconfirmed (72 h), escalateCancellations. Each job locks per row, re-checks status, and is safe to run twice. Jobs query only when there is work due.
