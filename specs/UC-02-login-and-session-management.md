@@ -87,7 +87,7 @@ Source: `docs/srs/use-cases/UC-02-login-and-session-management.md` · Requiremen
 - [x] 3. Auth middleware, `POST /api/auth/refresh`, `POST /api/auth/logout` and `GET /api/auth/me`: add `cookie-parser` (approved) in `app.js`, access token check, `tv` and state re-check on refresh, `token_version` increment on logout, cookie clearing, contract entries, tests.
 - [x] 4. `POST /api/auth/verify-otp` also signs the student in (sets the cookies after the commit); update its tests and its contract entry. (Body is now the login user shape; message "Email verified. You are signed in.")
 - [x] 5. Dev admin in `npm run seed:dev` (password from `SEED_ADMIN_PASSWORD`, not in `npm run seed`) and its test.
-- [ ] 6. Frontend login page `/login`: form, client checks, the four error states with the two-button unverified state, and the rate-limit and network states (read the five `log-in*` design files then).
+- [x] 6. Frontend login page `/login`: form, client checks, the four error states with the two-button unverified state, and the rate-limit and network states (read the five `log-in*` design files then).
 - [ ] 7. Frontend session handling: refresh-once logic in `src/lib/api.js`, placeholder `/dashboard` with Logout, and the verify page redirect to `/dashboard`.
 
 ## Acceptance criteria

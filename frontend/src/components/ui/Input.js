@@ -4,9 +4,11 @@ import { useState } from "react";
 
 // Labelled text field with an optional leading icon, a show/hide eye for passwords,
 // a hint line and an error line (red border + message, as in the register error designs).
-export default function Input({ id, label, type = "text", icon, hint, error, className = "", ...rest }) {
+// `invalid` turns the field red without any message (used by login: we never say which field was wrong).
+export default function Input({ id, label, type = "text", icon, hint, error, invalid = false, className = "", ...rest }) {
   const [shown, setShown] = useState(false);
   const isPassword = type === "password";
+  const red = Boolean(error) || invalid;
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 
   return (
@@ -16,7 +18,7 @@ export default function Input({ id, label, type = "text", icon, hint, error, cla
       </label>
       <div
         className={`flex h-12 items-center gap-2.5 rounded-control border px-3.5 focus-within:ring-2 ${
-          error
+          red
             ? "border-danger-strong bg-danger-soft/30 focus-within:ring-danger-strong/20"
             : "border-line-strong bg-surface focus-within:border-blue focus-within:ring-blue/20"
         }`}
@@ -25,7 +27,7 @@ export default function Input({ id, label, type = "text", icon, hint, error, cla
         <input
           id={id}
           type={isPassword && shown ? "text" : type}
-          aria-invalid={error ? "true" : undefined}
+          aria-invalid={red ? "true" : undefined}
           aria-describedby={describedBy}
           className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-slate-400"
           {...rest}
