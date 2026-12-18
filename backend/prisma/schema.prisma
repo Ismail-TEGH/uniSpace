@@ -74,7 +74,8 @@ model UserAccount {
   email             String     @unique(map: "uq_user_email") // stored trimmed and lower-case
   passwordHash      String     @map("password_hash")
   passwordChangedAt DateTime?  @map("password_changed_at")
-  role              Role       @default(STUDENT)
+  tokenVersion      Int        @default(0) @map("token_version") // refresh tokens carry it; +1 revokes them all (UC-02)
+  role             Role       @default(STUDENT)
   isVerified        Boolean    @default(false) @map("is_verified")
   status            UserStatus @default(UNVERIFIED)
   createdAt         DateTime   @default(now()) @map("created_at")

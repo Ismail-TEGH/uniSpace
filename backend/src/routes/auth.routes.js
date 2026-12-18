@@ -1,18 +1,26 @@
 import { Router } from 'express';
-import { register, resendOtp, verifyOtp } from '../controllers/auth.controller.js';
+import { login, register, resendOtp, verifyOtp } from '../controllers/auth.controller.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
+  loginEmailLimiter,
+  loginIpLimiter,
   registerLimiter,
   resendCooldownLimiter,
   resendHourlyLimiter,
   resendIpLimiter,
   verifyLimiter,
 } from '../middlewares/rateLimit.middleware.js';
-import { registerSchema, resendOtpSchema, verifyOtpSchema } from '../validators/auth.validator.js';
+import {
+  loginSchema,
+  registerSchema,
+  resendOtpSchema,
+  verifyOtpSchema,
+} from '../validators/auth.validator.js';
 
 const router = Router();
 router.post('/register', registerLimiter, validate(registerSchema), register);
 router.post('/verify-otp', verifyLimiter, validate(verifyOtpSchema), verifyOtp);
+router.post('/login', loginIpLimiter, validate(loginSchema), loginEmailLimiter, login);
 // Order matters: per IP first, then validate (cleans the email), then the per-email limiters.
 router.post(
   '/resend-otp',

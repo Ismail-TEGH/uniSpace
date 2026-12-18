@@ -21,6 +21,16 @@ export const verifyOtpSchema = z.object({
 
 export const resendOtpSchema = z.object({ email });
 
+// Login only checks the shape. The register password rules are not applied here, so a wrong
+// or old password gets INVALID_CREDENTIALS and never a hint about the rules.
+export const loginSchema = z.object({
+  email,
+  password: z
+    .string()
+    .min(1, 'Enter your password')
+    .max(72, 'Password must be at most 72 characters'),
+});
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter your full name').max(100, 'Name is too long'),
   email,

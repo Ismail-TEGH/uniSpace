@@ -24,3 +24,12 @@ export const RESEND_COOLDOWN_LIMIT = Object.freeze({ windowMinutes: 1, max: 1 })
 export const RESEND_HOURLY_LIMIT = Object.freeze({ windowMinutes: 60, max: 5 }); // per email: 5 codes per hour
 export const OTP_MAX_ATTEMPTS = 5; // the 5th wrong code locks the OTP (chk_otp_attempts allows 0..5)
 export const WELCOME_BONUS_KEY = 'welcome_bonus'; // setting key
+
+// UC-02 login and session
+export const LOGIN_IP_RATE_LIMIT = Object.freeze({ windowMinutes: 15, max: 20 }); // per IP
+export const LOGIN_EMAIL_RATE_LIMIT = Object.freeze({ windowMinutes: 15, max: 10 }); // per email
+export const ACCESS_TOKEN_MINUTES = 15;
+export const REFRESH_TOKEN_DAYS = 7;
+export const JWT_ALGORITHM = 'HS256'; // signed with this and verified with only this (no "alg" switching)
+export const ACCESS_COOKIE = Object.freeze({ name: 'access', path: '/' });
+export const REFRESH_COOKIE = Object.freeze({ name: 'refresh', path: '/api/auth' }); // sent only to the auth routes
