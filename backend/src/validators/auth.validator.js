@@ -33,6 +33,15 @@ export const resetPasswordSchema = z.object({
   newPassword: password,
 });
 
+// The current password only needs a shape check (a wrong one is CURRENT_PASSWORD_WRONG, no rule hints).
+export const changePasswordSchema = z.object({
+  currentPassword: z
+    .string()
+    .min(1, 'Enter your current password')
+    .max(72, 'Password must be at most 72 characters'),
+  newPassword: password,
+});
+
 // Login only checks the shape. The register password rules are not applied here, so a wrong
 // or old password gets INVALID_CREDENTIALS and never a hint about the rules.
 export const loginSchema = z.object({

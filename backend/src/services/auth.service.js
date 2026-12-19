@@ -368,6 +368,59 @@ export async function verifyOtp({ email, code }) {
   return outcome.user;
 }
 
+// UC-24. A signed-in student changes the password. The user id comes from the access token.
+// Returns the updated row so the controller can re-issue this device's cookies with the new token_version.
+export async function changePassword(userId, { currentPassword, newPassword }) {
+  // Slow on purpose (bcrypt), so it runs before the transaction and never holds the lock.
+  const newHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    const users = await tx.$queryRaw`
+      SELECT id, email, password_hash FROM user_account WHERE id = ${userId}::uuid FOR UPDATE`;
+    if (users.length === 0) return { failure: unauthorized() };
+    const user = users[0];
+
+    // State check after the lock, on fresh data. A refusal writes nothing.
+    if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
+      return {
+        failure: new ApiError(
+          422,
+          'CURRENT_PASSWORD_WRONG',
+          'Your current password is not correct',
+        ),
+      };
+    }
+    if (newPassword === currentPassword) {
+      return {
+        failure: new ApiError(
+          422,
+          'SAME_PASSWORD',
+          'The new password must be different from the current one',
+        ),
+      };
+    }
+
+    // Atomic increment ends the refresh tokens of every other device (UC-02 token_version).
+    const updated = await tx.userAccount.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: newHash,
+        passwordChangedAt: new Date(),
+        tokenVersion: { increment: 1 },
+      },
+    });
+    return { user: updated };
+  });
+
+  if (outcome.failure) throw outcome.failure;
+
+  // After commit, not awaited: the password already changed, so a failed mail is only logged.
+  sendPasswordChangedEmail(outcome.user.email).catch((err) => {
+    console.error('Password changed email failed:', err);
+  });
+  return outcome.user;
+}
+
 // UC-24. Code check and new password in one transaction. Lock order (Table 3.25): user, then the code row.
 // Every failure is the same shape as verifyOtp: returned inside the transaction so "attempts + 1" commits.
 export async function resetPassword({ email, code, newPassword }) {

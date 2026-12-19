@@ -1,5 +1,7 @@
 import { rateLimit } from 'express-rate-limit';
 import {
+  CHANGE_IP_RATE_LIMIT,
+  CHANGE_USER_RATE_LIMIT,
   FORGOT_COOLDOWN_LIMIT,
   FORGOT_HOURLY_LIMIT,
   FORGOT_IP_RATE_LIMIT,
@@ -40,5 +42,8 @@ export const forgotIpLimiter = makeLimiter(FORGOT_IP_RATE_LIMIT);
 export const forgotCooldownLimiter = makeLimiter(FORGOT_COOLDOWN_LIMIT, byEmail);
 export const forgotHourlyLimiter = makeLimiter(FORGOT_HOURLY_LIMIT, byEmail);
 export const resetIpLimiter = makeLimiter(RESET_IP_RATE_LIMIT);
+export const changeIpLimiter = makeLimiter(CHANGE_IP_RATE_LIMIT);
+// Must run after requireAuth, which sets req.user.
+export const changeUserLimiter = makeLimiter(CHANGE_USER_RATE_LIMIT, (req) => req.user.id);
 export const loginIpLimiter = makeLimiter(LOGIN_IP_RATE_LIMIT);
 export const loginEmailLimiter = makeLimiter(LOGIN_EMAIL_RATE_LIMIT, byEmail);

@@ -172,6 +172,25 @@ Errors:
 Notes: the limit is counted in memory and resets when the server restarts. The Central Admin has no code, so gets `OTP_INVALID`.
 Screens: `forgot-password-3--new-password`, `forgot-password-4--success`
 
+### POST /api/auth/change-password  (UC-24)
+Auth: `access` cookie
+Request: `{ "currentPassword": "string", "newPassword": "string" }`
+- `currentPassword` is 1–72 characters (shape only). `newPassword` follows the register rules (8–72 characters, a letter and a digit). The user is the one in the access token; no id is sent.
+200 data: `null` (message: "Password changed.")
+- In one transaction (user row locked): the current password is checked, the new bcrypt hash is stored, `passwordChangedAt` is set and `token_version` goes up by exactly 1. Every other device's refresh token stops working at once; their access tokens work until they expire (at most 15 minutes).
+- The response **sets new `access` and `refresh` cookies** (with the new `tv`), so this device stays signed in.
+- A "your password was changed" email is sent after the commit (not awaited; a failure is only logged).
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | missing current password or weak new password; `error.fields` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 422 | `CURRENT_PASSWORD_WRONG` | the current password is not correct (nothing changes). 422 and not 401, because the frontend turns every 401 into a refresh and a redirect to `/login` |
+| 422 | `SAME_PASSWORD` | the new password equals the current one (nothing changes) |
+| 429 | `RATE_LIMITED` | more than 20 requests in 15 minutes from one IP, or more than 5 in 15 minutes for the signed-in user |
+Notes: limits are counted in memory and reset when the server restarts.
+Screens: password card of `settings` (minimal `/settings/password` page)
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }

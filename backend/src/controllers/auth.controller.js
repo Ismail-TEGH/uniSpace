@@ -28,6 +28,13 @@ export const resetPassword = async (req, res) => {
     .json(new ApiResponse(200, null, 'Password changed. Log in with your new password.'));
 };
 
+// This device stays signed in: cookies are re-issued with the new token_version, other devices are signed out.
+export const changePassword = async (req, res) => {
+  const user = await authService.changePassword(req.user.id, req.body);
+  setAuthCookies(res, user);
+  res.status(200).json(new ApiResponse(200, null, 'Password changed.'));
+};
+
 // The service returns the user (with tokenVersion); only the safe fields go in the body, the tokens only in cookies.
 export const login = async (req, res) => {
   const user = await authService.login(req.body);
