@@ -348,7 +348,6 @@ export default function LoginForm() {
           invalid={badLogin}
         />
         <div className="-mt-2 text-right">
-          {/* /forgot-password is a placeholder until UC-24. */}
           <Link href="/forgot-password" className="text-sm font-semibold text-blue hover:text-navy">Forgot password?</Link>
         </div>
         <Button type="submit" loading={loading} loadingText="Logging in…">

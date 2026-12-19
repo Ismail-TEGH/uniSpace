@@ -88,10 +88,11 @@ Source: `docs/srs/use-cases/UC-24-password-recovery-and-change.md` · Requiremen
 - [x] 2. Extract the "activate the account, create the wallet, give the welcome bonus" block of `verifyOtp` into one helper in `auth.service.js`. No behaviour change; the UC-01 and UC-02 tests must still pass.
 - [x] 3. `POST /api/auth/reset-password`: validator (password rules, 6-digit code), service (lock user then code, state checks, attempts, hash, `passwordChangedAt`, `token_version` increment, unverified-account activation through the helper from task 2), `sendPasswordChangedEmail` after commit, limiter, contract entry, tests.
 - [x] 4. `POST /api/auth/change-password`: `requireAuth`, validator, service (lock user, check current, set hash, `passwordChangedAt`, increment), re-issue cookies for this device, limiters, password-changed email, contract entry, tests.
-- [ ] 5. Frontend `/forgot-password` steps 1 and 2 (email and code, timer, resend, rate-limit and network states) and replace the placeholder `/forgot-password` links (read `forgot-password-1--email` and `-2--code`).
+- [x] 5. Frontend `/forgot-password` steps 1 and 2 (email and code, timer, resend, rate-limit and network states) and replace the placeholder `/forgot-password` links (read `forgot-password-1--email` and `-2--code`).
 - [ ] 6. Frontend steps 3 and 4 (new password, return-to-code on `OTP_*` errors keeping the password, success page to `/login`) (read `forgot-password-3--new-password` and `-4--success`).
-- [ ] 7. Frontend `/settings/password` (change password form with its errors) and a link from the placeholder `/dashboard` (read the password card of `settings` only).
-- [ ] 8. Docs: add the two decision rows to `docs/srs/05-decisions.md` (done with this spec), then `docs/LEARNING.md`, `PROGRESS.md` and the final `api-contract.md` check in `/finish`.
+- [ ] 7. Extract the shared `Notice` (and `Card` if it repeats) into `components/ui` and use it in all four auth forms (`RegisterForm`, `VerifyForm`, `LoginForm`, `ForgotForm`); no behaviour change. Do it after task 6, before `/finish`.
+- [ ] 8. Frontend `/settings/password` (change password form with its errors) and a link from the placeholder `/dashboard` (read the password card of `settings` only).
+- [ ] 9. Docs: add the two decision rows to `docs/srs/05-decisions.md` (done with this spec), then `docs/LEARNING.md`, `PROGRESS.md` and the final `api-contract.md` check in `/finish`.
 
 ## Acceptance criteria
 - [ ] Given a verified student, when asking for a reset code, then 200, a `RESET_PASSWORD` code (hash only, 10 minutes, 0 attempts) is stored and emailed, and older unused reset codes are retired.

@@ -274,7 +274,6 @@ export default function VerifyForm() {
         <Notice kind="info" title="You already started registering with this email.">
           We sent a new code. Your password is the one you chose the first time. If you forgot it, verify your email first,
           then use{" "}
-          {/* /forgot-password is a placeholder until UC-24. */}
           <Link href="/forgot-password" className="font-semibold text-blue hover:text-navy">Forgot password</Link>.
         </Notice>
       )}

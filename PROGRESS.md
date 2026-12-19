@@ -1,7 +1,7 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-24 (branch `feat/UC-24-password-recovery`, spec `specs/UC-24-password-recovery-and-change.md`). Tasks 1, 2, 3 and 4 done (`POST /api/auth/forgot-password`; private `activateAccount(tx, user)` helper extracted from `verifyOtp`; `POST /api/auth/reset-password`; `POST /api/auth/change-password`; 185 backend tests pass). Backend of UC-24 is complete. Next: task 5 (frontend `/forgot-password` steps 1 and 2). (UC-02 is finished, see "Done"; its PR still has to be merged.)
+- Use case: UC-24 (branch `feat/UC-24-password-recovery`, spec `specs/UC-24-password-recovery-and-change.md`). Tasks 1, 2, 3, 4 and 5 done (task 5: `/forgot-password` steps 1 and 2 in `ForgotForm.js`; "Continue" does nothing yet until task 6; spec now has task 7 = extract the shared `Notice`/`Card`, task 8 = `/settings/password`, task 9 = docs; `POST /api/auth/forgot-password`; private `activateAccount(tx, user)` helper extracted from `verifyOtp`; `POST /api/auth/reset-password`; `POST /api/auth/change-password`; 185 backend tests pass). Backend of UC-24 is complete. Next: task 6 (frontend `/forgot-password` steps 3 and 4). (UC-02 is finished, see "Done"; its PR still has to be merged.)
 - UC-02 follow-ups (from the review, no code change yet):
   - Manual browser checks of UC-02 (login states, unverified buttons, refresh-once, logout) are still to be run by a person before the PR is merged.
   - The per-email login limiter counts successful logins too, so ten bad attempts lock a known email for 15 minutes (accepted in the spec). Option later: count failures only.
