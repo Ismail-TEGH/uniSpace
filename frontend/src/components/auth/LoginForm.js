@@ -6,18 +6,14 @@ import { useRouter } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import Notice from "@/components/ui/Notice";
+import Card from "@/components/ui/Card";
 
 // Same email pattern as RegisterForm (zod 4.6 default). The server still decides; this is quick feedback.
 // The register password rules are NOT applied here: login only needs a non-empty password.
 const EMAIL_PATTERN = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
 
 const NETWORK_TEXT = "Could not reach the server. Check your connection and try again.";
-
-const TONES = {
-  error: "border-danger-line bg-danger-soft text-danger",
-  warning: "border-warning-icon/30 bg-warning-soft text-warning",
-  info: "border-line bg-blue-tint text-blue-strong",
-};
 
 const MAIL_ICON = (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-slate-400">
@@ -31,29 +27,6 @@ const LOCK_ICON = (
     <rect x="4" y="10" width="16" height="11" rx="2" />
     <path d="M8 10V7a4 4 0 0 1 8 0v3" />
   </svg>
-);
-
-function Notice({ kind, title, children, icon }) {
-  return (
-    <div role="alert" className={`flex gap-3 rounded-xl border px-4 py-3.5 ${TONES[kind]}`}>
-      {icon || (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 flex-none">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 8v5M12 16h.01" />
-        </svg>
-      )}
-      <div className="text-sm leading-normal text-ink">
-        {title && <strong className="block">{title}</strong>}
-        {children}
-      </div>
-    </div>
-  );
-}
-
-const Card = ({ children }) => (
-  <section className="flex w-full min-w-0 max-w-[480px] flex-none basis-[480px] flex-col gap-5 rounded-auth border border-line bg-surface p-6 shadow-raised sm:p-10">
-    {children}
-  </section>
 );
 
 // Full-card states for suspended and inactive university (log-in--suspended-account, log-in--university-inactive).

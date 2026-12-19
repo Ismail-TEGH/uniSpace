@@ -1,10 +1,12 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import Button from "@/components/ui/Button";
+import Notice from "@/components/ui/Notice";
+import Card from "@/components/ui/Card";
 import OtpInput from "@/components/auth/OtpInput";
 
 // These mirror the backend rules (api-contract.md): code valid 10 minutes, one resend per 60 s.
@@ -31,33 +33,6 @@ function maskEmail(email) {
   if (!domain) return email;
   return `${local.split(".").map((part) => `${part[0] || ""}***`).join(".")}@${domain}`;
 }
-
-const TONES = {
-  error: "border-danger-line bg-danger-soft text-danger",
-  warning: "border-warning-icon/30 bg-warning-soft text-warning",
-  info: "border-line bg-blue-tint text-blue-strong",
-};
-
-function Notice({ kind, title, children }) {
-  return (
-    <div role="alert" className={`flex gap-3 rounded-xl border px-4 py-3.5 ${TONES[kind]}`}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 flex-none">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 8v5M12 16h.01" />
-      </svg>
-      <div className="text-sm leading-normal text-ink">
-        {title && <strong className="block">{title}</strong>}
-        {children}
-      </div>
-    </div>
-  );
-}
-
-const Card = ({ children }) => (
-  <section className="flex w-full max-w-[500px] flex-col gap-[22px] rounded-auth border border-line bg-surface p-6 shadow-raised sm:p-10">
-    {children}
-  </section>
-);
 
 export default function VerifyForm() {
   const router = useRouter();
@@ -196,7 +171,7 @@ export default function VerifyForm() {
 
   if (!email) {
     return (
-      <Card>
+      <Card size="md">
         <h1 className="text-center font-display text-[28px] font-extrabold text-navy">Verify your university email</h1>
         <Notice kind="warning">We don&apos;t know which email to verify. Please register first.</Notice>
         <Link href="/register" className="text-center text-sm font-semibold text-blue hover:text-navy">← Back to registration</Link>
@@ -206,7 +181,7 @@ export default function VerifyForm() {
 
   if (mode === "done") {
     return (
-      <Card>
+      <Card size="md">
         <div className="flex size-16 items-center justify-center self-center rounded-2xl bg-success-soft">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-success">
             <path d="m5 12 5 5 9-10" />
@@ -223,7 +198,7 @@ export default function VerifyForm() {
 
   if (mode === "locked") {
     return (
-      <Card>
+      <Card size="md">
         <div className="flex items-start justify-between gap-3">
           <div className="flex size-14 items-center justify-center rounded-[14px] bg-danger-soft">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-danger">
@@ -254,7 +229,7 @@ export default function VerifyForm() {
 
   const expired = mode === "expired";
   return (
-    <Card>
+    <Card size="md">
       <span className="self-center rounded-full bg-blue-soft px-3 py-1 text-xs font-bold text-blue-strong">Step 2 of 3 · Verify email</span>
       <div className="flex size-16 items-center justify-center self-center rounded-2xl bg-blue-soft">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="text-blue">

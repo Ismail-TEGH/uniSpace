@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import Notice from "@/components/ui/Notice";
+import Card from "@/components/ui/Card";
 
 // Client checks copy backend/src/validators/auth.validator.js exactly, so the form allows
 // what the server allows and rejects what it rejects. The server still decides (validation
@@ -40,13 +42,6 @@ const MAIL_ICON = (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-slate-400">
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <path d="m3 7 9 6 9-6" />
-  </svg>
-);
-
-const ALERT_ICON = (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 flex-none">
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 8v5M12 16h.01" />
   </svg>
 );
 
@@ -134,7 +129,7 @@ export default function RegisterForm() {
   }
 
   return (
-    <section className="flex w-full min-w-0 max-w-[480px] flex-none basis-[480px] flex-col gap-5 rounded-auth border border-line bg-surface p-6 shadow-raised sm:p-10">
+    <Card>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-[28px] font-extrabold text-navy">Create your account</h2>
@@ -144,25 +139,15 @@ export default function RegisterForm() {
       </div>
 
       {alert?.kind === "exists" && (
-        <div role="alert" className="flex gap-3 rounded-xl border border-warning-icon/30 bg-warning-soft px-4 py-3.5 text-warning">
-          {ALERT_ICON}
-          <div className="text-sm leading-normal text-ink">
-            <strong className="text-warning">An account with this email already exists.</strong>
-            <br />
-            Log in instead, or reset your password if you forgot it.
-            <br />
-            <Link href="/login" className="font-semibold text-blue hover:text-navy">Log In</Link>
-            {" · "}
-            <Link href="/forgot-password" className="font-semibold text-blue hover:text-navy">Forgot password?</Link>
-          </div>
-        </div>
+        <Notice kind="warning" title="An account with this email already exists.">
+          Log in instead, or reset your password if you forgot it.
+          <br />
+          <Link href="/login" className="font-semibold text-blue hover:text-navy">Log In</Link>
+          {" · "}
+          <Link href="/forgot-password" className="font-semibold text-blue hover:text-navy">Forgot password?</Link>
+        </Notice>
       )}
-      {alert?.kind === "error" && (
-        <div role="alert" className="flex gap-3 rounded-xl border border-danger-line bg-danger-soft px-4 py-3.5 text-danger">
-          {ALERT_ICON}
-          <div className="text-sm leading-normal">{alert.text}</div>
-        </div>
-      )}
+      {alert?.kind === "error" && <Notice kind="error">{alert.text}</Notice>}
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
         <Input
@@ -239,6 +224,6 @@ export default function RegisterForm() {
         Already have an account?{" "}
         <Link href="/login" className="font-semibold text-blue hover:text-navy">Log In</Link>
       </p>
-    </section>
+    </Card>
   );
 }

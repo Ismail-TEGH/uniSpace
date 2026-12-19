@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch, ApiError } from "@/lib/api";
+import Notice from "@/components/ui/Notice";
+import Card from "@/components/ui/Card";
 import EmailStep from "@/components/auth/forgot/EmailStep";
 import CodeStep from "@/components/auth/forgot/CodeStep";
 import NewPasswordStep from "@/components/auth/forgot/NewPasswordStep";
@@ -16,34 +18,6 @@ const CODE_LIFETIME_S = 10 * 60;
 const RESEND_COOLDOWN_S = 60;
 
 const NETWORK_TEXT = "Could not reach the server. Check your connection and try again.";
-
-const TONES = {
-  error: "border-danger-line bg-danger-soft text-danger",
-  warning: "border-warning-icon/30 bg-warning-soft text-warning",
-  info: "border-line bg-blue-tint text-blue-strong",
-};
-
-// Same markup as in VerifyForm and LoginForm (copied on purpose; one shared Notice comes in UC-24 task 7).
-function Notice({ kind, title, children }) {
-  return (
-    <div role="alert" className={`flex gap-3 rounded-xl border px-4 py-3.5 ${TONES[kind]}`}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 flex-none">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 8v5M12 16h.01" />
-      </svg>
-      <div className="text-sm leading-normal text-ink">
-        {title && <strong className="block">{title}</strong>}
-        {children}
-      </div>
-    </div>
-  );
-}
-
-const Card = ({ children }) => (
-  <section className="flex w-full max-w-[560px] flex-col gap-[22px] rounded-auth border border-line bg-surface p-6 shadow-raised sm:p-10">
-    {children}
-  </section>
-);
 
 // Same rules as the register form (8 to 72 characters, a letter, a digit, not trimmed).
 function checkPassword(password, confirm) {
@@ -266,7 +240,7 @@ export default function ForgotForm() {
   }
 
   return (
-    <Card>
+    <Card size="lg">
       {step === "email" && (
         <EmailStep
           email={email}
