@@ -1,4 +1,5 @@
-// Business rules for registration and email verification (UC-01).
+// Business rules for registration, email verification (UC-01), login and sessions (UC-02),
+// and password recovery and change (UC-24).
 import bcrypt from 'bcryptjs';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import prisma from '../db/index.js';
@@ -12,7 +13,7 @@ import {
   WELCOME_BONUS_KEY,
 } from '../constants.js';
 import { verifyRefreshToken } from '../utils/session.js';
-import { sendOtpEmail } from './mail.service.js';
+import { sendOtpEmail, sendPasswordChangedEmail, sendResetCodeEmail } from './mail.service.js';
 
 // 6 random digits from a cryptographic source (not Math.random), zero-padded.
 export const generateOtp = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -45,16 +46,16 @@ async function findUniversityForEmail(email) {
 
 // Inside a transaction: a new code supersedes older unused ones, then the new hash is stored.
 // Shared by register and resend so both follow the same rule.
-async function replaceOtp(tx, { id, universityId }, codeHash) {
+async function replaceOtp(tx, { id, universityId }, codeHash, purpose = 'VERIFY_EMAIL') {
   await tx.otpCode.updateMany({
-    where: { userId: id, purpose: 'VERIFY_EMAIL', usedAt: null },
+    where: { userId: id, purpose, usedAt: null },
     data: { usedAt: new Date() },
   });
   await tx.otpCode.create({
     data: {
       universityId,
       userId: id,
-      purpose: 'VERIFY_EMAIL',
+      purpose,
       codeHash,
       expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
     },
@@ -156,6 +157,35 @@ export async function resendOtp({ email }) {
         'We could not send the code. Please try again in a minute.',
       );
     }
+  }
+}
+
+// UC-24. The caller always gets the same answer, so it never reveals whether an email is registered:
+// an unknown email and the admin (no university, so no code can be stored) just return. The mail is
+// sent after the commit and NOT awaited: waiting for it (or answering 502) would make a real account
+// slower or different. A failed send is logged, and the student asks again after the cooldown.
+export async function forgotPassword({ email }) {
+  const code = generateOtp();
+  const codeHash = hashOtp(code);
+
+  const shouldSend = await prisma.$transaction(async (tx) => {
+    // Lock the user row first (global lock order), so two requests for one account queue up.
+    const users = await tx.$queryRaw`
+      SELECT id, university_id FROM user_account WHERE email = ${email} FOR UPDATE`;
+    if (users.length === 0 || !users[0].university_id) return false;
+    await replaceOtp(
+      tx,
+      { id: users[0].id, universityId: users[0].university_id },
+      codeHash,
+      'RESET_PASSWORD',
+    );
+    return true;
+  });
+
+  if (shouldSend) {
+    sendResetCodeEmail(email, code).catch((err) => {
+      console.error('Reset code email failed:', err);
+    });
   }
 }
 
@@ -265,6 +295,40 @@ const sameHash = (a, b) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
+// Marks the account verified and ACTIVE, creates its wallet and gives the welcome bonus.
+// Runs inside the caller's transaction (tx), so it commits or rolls back with the caller's own writes.
+// Used by verifyOtp now and by resetPassword (unverified accounts) later: one bonus rule, one place.
+// `user` is a raw row with `id` and `university_id`. Returns the updated user_account row.
+async function activateAccount(tx, user) {
+  const setting = await tx.setting.findUnique({ where: { key: WELCOME_BONUS_KEY } });
+  const bonus = Number(setting?.value);
+  if (!Number.isInteger(bonus) || bonus < 0) {
+    throw new Error(`Setting ${WELCOME_BONUS_KEY} is missing or not a whole number`);
+  }
+
+  const activated = await tx.userAccount.update({
+    where: { id: user.id },
+    data: { isVerified: true, status: 'ACTIVE' },
+  });
+  const wallet = await tx.wallet.create({
+    data: { universityId: user.university_id, userId: user.id, campusCredits: bonus },
+  });
+  if (bonus > 0) {
+    await tx.walletTransaction.create({
+      data: {
+        universityId: user.university_id,
+        walletId: wallet.id,
+        currency: CURRENCY.CC,
+        amount: bonus,
+        direction: 'CREDIT',
+        reason: 'WELCOME_BONUS',
+        idempotencyKey: `welcome:${user.id}`,
+      },
+    });
+  }
+  return activated;
+}
+
 export async function verifyOtp({ email, code }) {
   const outcome = await prisma.$transaction(async (tx) => {
     // Lock order (Table 3.25): user first, then the OTP row. Parallel verifies of one account queue here.
@@ -292,33 +356,8 @@ export async function verifyOtp({ email, code }) {
     }
 
     // Correct code: everything below commits together or not at all.
-    const setting = await tx.setting.findUnique({ where: { key: WELCOME_BONUS_KEY } });
-    const bonus = Number(setting?.value);
-    if (!Number.isInteger(bonus) || bonus < 0) {
-      throw new Error(`Setting ${WELCOME_BONUS_KEY} is missing or not a whole number`);
-    }
-
     await tx.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
-    const verified = await tx.userAccount.update({
-      where: { id: user.id },
-      data: { isVerified: true, status: 'ACTIVE' },
-    });
-    const wallet = await tx.wallet.create({
-      data: { universityId: user.university_id, userId: user.id, campusCredits: bonus },
-    });
-    if (bonus > 0) {
-      await tx.walletTransaction.create({
-        data: {
-          universityId: user.university_id,
-          walletId: wallet.id,
-          currency: CURRENCY.CC,
-          amount: bonus,
-          direction: 'CREDIT',
-          reason: 'WELCOME_BONUS',
-          idempotencyKey: `welcome:${user.id}`,
-        },
-      });
-    }
+    const verified = await activateAccount(tx, user);
     return { user: verified };
   });
 
@@ -328,4 +367,113 @@ export async function verifyOtp({ email, code }) {
   }
   // The full row (with role, universityId, tokenVersion) so the controller can sign the student in.
   return outcome.user;
+}
+
+// UC-24. A signed-in student changes the password. The user id comes from the access token.
+// Returns the updated row so the controller can re-issue this device's cookies with the new token_version.
+export async function changePassword(userId, { currentPassword, newPassword }) {
+  // Slow on purpose (bcrypt), so it runs before the transaction and never holds the lock.
+  const newHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    const users = await tx.$queryRaw`
+      SELECT id, email, password_hash FROM user_account WHERE id = ${userId}::uuid FOR UPDATE`;
+    if (users.length === 0) return { failure: unauthorized() };
+    const user = users[0];
+
+    // State check after the lock, on fresh data. A refusal writes nothing.
+    // This bcrypt compare (about 250 ms) runs while the user row is locked, because it needs the locked
+    // row's hash. Accepted: the limiter (5 per 15 minutes per user) bounds it, and it stays well under
+    // Prisma's 5 s transaction timeout.
+    if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
+      return {
+        failure: new ApiError(
+          422,
+          'CURRENT_PASSWORD_WRONG',
+          'Your current password is not correct',
+        ),
+      };
+    }
+    if (newPassword === currentPassword) {
+      return {
+        failure: new ApiError(
+          422,
+          'SAME_PASSWORD',
+          'The new password must be different from the current one',
+        ),
+      };
+    }
+
+    // Atomic increment ends the refresh tokens of every other device (UC-02 token_version).
+    const updated = await tx.userAccount.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: newHash,
+        passwordChangedAt: new Date(),
+        tokenVersion: { increment: 1 },
+      },
+    });
+    return { user: updated };
+  });
+
+  if (outcome.failure) throw outcome.failure;
+
+  // After commit, not awaited: the password already changed, so a failed mail is only logged.
+  sendPasswordChangedEmail(outcome.user.email).catch((err) => {
+    console.error('Password changed email failed:', err);
+  });
+  return outcome.user;
+}
+
+// UC-24. Code check and new password in one transaction. Lock order (Table 3.25): user, then the code row.
+// Every failure is the same shape as verifyOtp: returned inside the transaction so "attempts + 1" commits.
+export async function resetPassword({ email, code, newPassword }) {
+  // Slow on purpose (bcrypt), so it runs before the transaction and never holds a lock. It also runs for
+  // an unknown email, so "no such account" takes as long as "wrong code".
+  const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    const users = await tx.$queryRaw`
+      SELECT id, university_id, is_verified FROM user_account WHERE email = ${email} FOR UPDATE`;
+    if (users.length === 0) return { failure: 'OTP_INVALID' }; // same answer as a wrong code
+    const user = users[0];
+
+    const otps = await tx.$queryRaw`
+      SELECT id, code_hash, expires_at, attempts FROM otp_code
+      WHERE user_id = ${user.id}::uuid AND purpose = 'RESET_PASSWORD' AND used_at IS NULL
+      ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+    if (otps.length === 0) return { failure: 'OTP_INVALID' }; // none, or already used (also the admin)
+    const otp = otps[0];
+
+    // State checks after the locks, on fresh data. Locked and expired add no attempt.
+    if (otp.attempts >= OTP_MAX_ATTEMPTS) return { failure: 'OTP_LOCKED' };
+    if (new Date() > otp.expires_at) return { failure: 'OTP_EXPIRED' };
+
+    if (!sameHash(hashOtp(code), otp.code_hash)) {
+      const attempts = otp.attempts + 1;
+      await tx.otpCode.update({ where: { id: otp.id }, data: { attempts } });
+      return { failure: attempts >= OTP_MAX_ATTEMPTS ? 'OTP_LOCKED' : 'OTP_INVALID' };
+    }
+
+    // Correct code: all of this commits together or not at all.
+    await tx.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+    // Atomic increment ends every refresh token of every device (UC-02 token_version).
+    await tx.userAccount.update({
+      where: { id: user.id },
+      data: { passwordHash, passwordChangedAt: new Date(), tokenVersion: { increment: 1 } },
+    });
+    // The code proved the student owns the inbox, so an unverified account is verified too (spec Decisions).
+    if (!user.is_verified) await activateAccount(tx, user);
+    return {};
+  });
+
+  if (outcome.failure) {
+    const [status, message] = VERIFY_FAILURES[outcome.failure];
+    throw new ApiError(status, outcome.failure, message);
+  }
+
+  // After commit, not awaited: the password already changed, so a failed mail is only logged.
+  sendPasswordChangedEmail(email).catch((err) => {
+    console.error('Password changed email failed:', err);
+  });
 }

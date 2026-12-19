@@ -1,28 +1,40 @@
 import { Router } from 'express';
 import {
+  changePassword,
+  forgotPassword,
   login,
   logout,
   me,
   refresh,
   register,
   resendOtp,
+  resetPassword,
   verifyOtp,
 } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
+  changeIpLimiter,
+  changeUserLimiter,
+  forgotCooldownLimiter,
+  forgotHourlyLimiter,
+  forgotIpLimiter,
   loginEmailLimiter,
   loginIpLimiter,
   registerLimiter,
   resendCooldownLimiter,
   resendHourlyLimiter,
   resendIpLimiter,
+  resetIpLimiter,
   verifyLimiter,
 } from '../middlewares/rateLimit.middleware.js';
 import {
+  changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
   resendOtpSchema,
+  resetPasswordSchema,
   verifyOtpSchema,
 } from '../validators/auth.validator.js';
 
@@ -41,6 +53,27 @@ router.post(
   resendCooldownLimiter,
   resendHourlyLimiter,
   resendOtp,
+);
+
+router.post(
+  '/forgot-password',
+  forgotIpLimiter,
+  validate(forgotPasswordSchema),
+  forgotCooldownLimiter,
+  forgotHourlyLimiter,
+  forgotPassword,
+);
+
+router.post('/reset-password', resetIpLimiter, validate(resetPasswordSchema), resetPassword);
+
+// Order matters: IP limit, then auth (sets req.user), then validate, then the per-user limit.
+router.post(
+  '/change-password',
+  changeIpLimiter,
+  requireAuth,
+  validate(changePasswordSchema),
+  changeUserLimiter,
+  changePassword,
 );
 
 export default router;

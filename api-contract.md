@@ -137,6 +137,60 @@ Errors:
 Notes: limits are counted in memory, so they reset when the server restarts. The per-email limits count every request for that email, known or not.
 Screens: `verify-email-10-min-timer`, `verify--code-expired`, `verify--locked-after-5-attempts` (resend button)
 
+### POST /api/auth/forgot-password  (UC-24)
+Auth: none
+Request: `{ "email": "string" }`
+- The server trims and lower-cases `email`, same as register.
+200 data: `null` (message: "If the account exists, we sent a code.")
+- The answer is the same for an unknown email, the Central Admin, and any student account (verified, unverified or suspended). It never reveals who is registered.
+- For a student account: older unused `RESET_PASSWORD` codes are retired and a new 6-digit code (valid 10 minutes, 0 attempts) is stored as a hash and emailed after the commit. The email is not awaited, so a failed send is only logged on the server and never changes the answer; the student asks again after the cooldown. The code is never in the response. Codes for email verification (`VERIFY_EMAIL`) are not touched.
+- The Central Admin has no university, so no code can be stored: nothing is sent (recovery is a script, see `PROGRESS.md`).
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email format; `error.fields.email` |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP (any emails), or a second request for the same email within 60 seconds, or more than 5 for the same email in one hour |
+Notes: limits are counted in memory (their own counters, separate from resend-otp) and reset when the server restarts. The per-email limits count every request for that email, known or not. A real account answers a few tens of milliseconds slower than an unknown email (accepted: the limits cap how many probes anyone can make).
+Screens: `forgot-password-1--email`, `forgot-password-2--code` (resend)
+
+### POST /api/auth/reset-password  (UC-24)
+Auth: none (no cookie is read or set)
+Request: `{ "email": "string", "code": "string", "newPassword": "string" }`
+- `email` is trimmed and lower-cased. `code` is exactly 6 digits. `newPassword` follows the register rules (8–72 characters, a letter and a digit). A body `universityId` is ignored.
+200 data: `null` (message: "Password changed. Log in with your new password.")
+- In one transaction: the code is marked used, the new bcrypt hash is stored, `passwordChangedAt` is set and `token_version` goes up by exactly 1, so every refresh token (all devices) stops working at once; an access token already issued works until it expires (at most 15 minutes).
+- An UNVERIFIED account is also verified and made ACTIVE, with its wallet and welcome bonus (once). The student then goes to login; no auto sign-in.
+- A "your password was changed" email is sent after the commit (not awaited; a failure is only logged).
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email, code not 6 digits or weak new password; `error.fields`. Checked **before** the code, so it never adds an attempt |
+| 422 | `OTP_INVALID` | wrong code (`attempts + 1` is saved), no unused code, a used code, or an unknown email (same answer) |
+| 422 | `OTP_EXPIRED` | code older than 10 minutes (no attempt added) |
+| 422 | `OTP_LOCKED` | 5 wrong codes; the right code is refused afterwards too (no attempt added). Ask for a new code |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP |
+Notes: the limit is counted in memory and resets when the server restarts. The Central Admin has no code, so gets `OTP_INVALID`.
+Screens: `forgot-password-3--new-password`, `forgot-password-4--success`
+
+### POST /api/auth/change-password  (UC-24)
+Auth: `access` cookie
+Request: `{ "currentPassword": "string", "newPassword": "string" }`
+- `currentPassword` is 1–72 characters (shape only). `newPassword` follows the register rules (8–72 characters, a letter and a digit). The user is the one in the access token; no id is sent.
+200 data: `null` (message: "Password changed.")
+- In one transaction (user row locked): the current password is checked, the new bcrypt hash is stored, `passwordChangedAt` is set and `token_version` goes up by exactly 1. Every other device's refresh token stops working at once; their access tokens work until they expire (at most 15 minutes).
+- The response **sets new `access` and `refresh` cookies** (with the new `tv`), so this device stays signed in.
+- A "your password was changed" email is sent after the commit (not awaited; a failure is only logged).
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | missing current password or weak new password; `error.fields` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 422 | `CURRENT_PASSWORD_WRONG` | the current password is not correct (nothing changes). 422 and not 401, because the frontend turns every 401 into a refresh and a redirect to `/login` |
+| 422 | `SAME_PASSWORD` | the new password equals the current one (nothing changes) |
+| 429 | `RATE_LIMITED` | more than 20 requests in 15 minutes from one IP, or more than 5 in 15 minutes for the signed-in user |
+Notes: limits are counted in memory and reset when the server restarts.
+Screens: password card of `settings` (minimal `/settings/password` page)
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }

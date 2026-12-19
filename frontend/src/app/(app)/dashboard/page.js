@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import Button from "@/components/ui/Button";
+import Notice from "@/components/ui/Notice";
 
 // TEMPORARY page (UC-02): lets us try login, refresh and logout end to end.
 // Later use cases replace it with the real dashboard and the signed-in shell.
@@ -62,10 +64,9 @@ export default function DashboardPage() {
 
         {state === "error" && (
           <>
-            <div role="alert" className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3.5 text-sm text-ink">
-              <strong className="block text-danger">We could not load your account.</strong>
+            <Notice kind="error" title="We could not load your account.">
               Check your connection and try again.
-            </div>
+            </Notice>
             <Button type="button" onClick={onRetry}>Try again</Button>
           </>
         )}
@@ -90,6 +91,7 @@ export default function DashboardPage() {
                 <dd className="text-right font-semibold text-ink">{ROLE_LABEL[user.role] || user.role}</dd>
               </div>
             </dl>
+            <Link href="/settings/password" className="text-center text-sm font-semibold text-blue hover:underline">Change password</Link>
             <Button type="button" onClick={onLogout} loading={loggingOut} loadingText="Logging out…">Log Out</Button>
           </>
         )}

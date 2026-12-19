@@ -97,6 +97,32 @@ describe('dev OTP log', () => {
   });
 });
 
+describe('reset code email (UC-24)', () => {
+  test('the code and the 10-minute validity are in the text, sent to the student', async () => {
+    const { sendResetCodeEmail } = await loadMail();
+    await sendResetCodeEmail('ali@uog.edu.pk', '123456');
+    const mail = sendMail.mock.calls[0][0];
+    expect(mail.to).toBe('ali@uog.edu.pk');
+    expect(mail.subject).toContain('reset');
+    expect(mail.text).toContain('123456');
+    expect(mail.text).toContain('10 minutes');
+  });
+
+  test('logs in the dev terminal only with NODE_ENV=development and DEV_LOG_OTP=true', async () => {
+    process.env.NODE_ENV = 'development';
+    process.env.DEV_LOG_OTP = 'true';
+    let mail = await loadMail();
+    await mail.sendResetCodeEmail('ali@uog.edu.pk', '123456');
+    expect(logSpy).toHaveBeenCalledWith('[dev] reset code for ali@uog.edu.pk: 123456');
+
+    logSpy.mockClear();
+    process.env.NODE_ENV = 'production';
+    mail = await loadMail();
+    await mail.sendResetCodeEmail('ali@uog.edu.pk', '123456');
+    expect(logSpy.mock.calls.flat().join(' ')).not.toContain('123456');
+  });
+});
+
 describe('transport settings', () => {
   test('defaults to Gmail on 465 with TLS, and keeps the timeouts', async () => {
     const { sendOtpEmail } = await loadMail();
