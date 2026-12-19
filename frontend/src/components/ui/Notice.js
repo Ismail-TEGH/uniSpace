@@ -2,6 +2,7 @@ const TONES = {
   error: "border-danger-line bg-danger-soft text-danger",
   warning: "border-warning-icon/30 bg-warning-soft text-warning",
   info: "border-line bg-blue-tint text-blue-strong",
+  success: "border-success/30 bg-success-soft text-success",
 };
 
 const DEFAULT_ICON = (
@@ -11,7 +12,7 @@ const DEFAULT_ICON = (
   </svg>
 );
 
-// Alert box used by every auth form. kind: "error" | "warning" | "info". `icon` replaces the default.
+// Alert box used by every auth form. kind: "error" | "warning" | "info" | "success". `icon` replaces the default.
 export default function Notice({ kind, title, icon, children }) {
   return (
     <div role="alert" className={`flex gap-3 rounded-xl border px-4 py-3.5 ${TONES[kind]}`}>
