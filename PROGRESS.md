@@ -1,13 +1,19 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-02 Login and Session Management (`specs/UC-02-login-and-session-management.md`, branch `feat/UC-02-login`). Task 1 done (`user_account.token_version` column and migration, applied to dev and test; 3 new tests, 91 backend tests pass). Task 2 done (`POST /api/auth/login`, `src/utils/session.js` with HS256 sign/verify and cookie helpers, login limiters, `jsonwebtoken` added; 109 backend tests pass). Before running the server or trying login by hand, add `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (two different random strings) to your local `backend/.env` and to Render; the server now refuses to start without them. Next: task 3, auth middleware, refresh, logout, me (asks before adding `cookie-parser`). UC-01 is finished and merged (PRs #2 to #5; see "Done").
+- Use case: none. UC-02 is finished (see "Done"); open its PR and merge before starting the next use case.
+- UC-02 follow-ups (from the review, no code change yet):
+  - Manual browser checks of UC-02 (login states, unverified buttons, refresh-once, logout) are still to be run by a person before the PR is merged.
+  - The per-email login limiter counts successful logins too, so ten bad attempts lock a known email for 15 minutes (accepted in the spec). Option later: count failures only.
+  - `getMe` reads the university name by the token's own user id, which is safe. From UC-04 on, every read of a university-owned table must filter by `universityId`.
+  - Placeholder links with no page yet: `/forgot-password` (built in UC-24) and Help Center, Contact Help Center, Terms of Service, Privacy Policy (`href="#"` in `AuthShell`, `RegisterForm`, `VerifyForm`, `LoginForm`). Decide with the team.
 - UC-01 follow-ups (small, not in a task yet):
+  - Extract the shared `Notice` component (red, amber and blue alert box) into `src/components/ui/Notice.js`. Today `VerifyForm.js`, `LoginForm.js` and the alert markup in `RegisterForm.js` each define their own copy (DRY). Do it as its own small task, then delete the copies.
   - Add the university name to the `POST /api/auth/register` response (and `api-contract.md`), so the register page can show "University detected: University of Gujrat" as in `register--email-already-exists`.
   - Frontend tests (decide after Build 1): no test runner on the frontend yet; adding Vitest and Testing Library needs a new package, so it needs approval.
   - UC-01 acceptance criteria that need a person (register, verify in the browser, resend, lock, redirect) are to be run by hand before the PR is merged.
 - Test tip: Neon free tier wakes slowly, so the first requests of a run can exceed Prisma's 5 s transaction timeout or Vitest's 5 s/10 s defaults and fail (not a code bug). Rerun, or use `npx vitest run --testTimeout=60000 --hookTimeout=60000`.
-- Notes: Every response uses the `{ statusCode, data, message, success }` envelope. 91 backend tests pass (run in Neon test branch). Email goes through Brevo SMTP configured from `.env` (decision 0003, `npm run smtp:test -- <email>`); `DEV_LOG_OTP=true` with `NODE_ENV=development` (both in your local `backend/.env`) prints the OTP in the dev terminal only. The server now refuses to start without `OTP_SECRET`. A repeat registration of an UNVERIFIED email keeps the first name and password and only sends a new code (found in the UC-01 review).
+- Notes: Every response uses the `{ statusCode, data, message, success }` envelope. 147 backend tests pass (run in Neon test branch). Email goes through Brevo SMTP configured from `.env` (decision 0003, `npm run smtp:test -- <email>`); `DEV_LOG_OTP=true` with `NODE_ENV=development` (both in your local `backend/.env`) prints the OTP in the dev terminal only. The server now refuses to start without `OTP_SECRET`. A repeat registration of an UNVERIFIED email keeps the first name and password and only sends a new code (found in the UC-01 review).
 
 ## Before deploy
 - **Trust proxy (Render):** `backend/src/app.js` uses `trust proxy 1`. Behind Vercel's `/api` rewrite and then Render there may be two proxies, so `req.ip` could be Vercel's address and every student would share one rate-limit bucket (10 registers or verifies per 15 minutes for everyone). On staging, log `req.ip` for a request from the browser. If it is not the student's IP, change the trust-proxy value (or read the client IP from `X-Forwarded-For`) and document it. Affects `registerLimiter`, `verifyLimiter`, `resendIpLimiter`.
@@ -17,13 +23,13 @@
 - Login also uses per-IP rate limits, so the trust-proxy check above affects `loginIpLimiter` too.
 
 ## Next
-1. `/task UC-02 3` middleware, refresh, logout, me (asks before adding `cookie-parser`). The `verify-otp` sign-in is task 4.
-2. UC-02 also needs: real pages behind the placeholder `#` links (Help Center and Contact Help Center, Terms of Service, Privacy Policy) in `AuthShell`, `RegisterForm`, `VerifyForm`, or keep them as placeholders and decide with the team.
+1. Commit, push, review and merge the UC-02 PR, then `/clear`.
+2. `/spec UC-24` (Password Recovery and Change): next in the Build 1 order. It must raise `token_version` on a reset or change.
 
 ## Build plan
 Build 1 – Core platform
 - [x] UC-01 Registration and Email Verification
-- [ ] UC-02 Login and Session Management
+- [x] UC-02 Login and Session Management
   - Change `POST /api/auth/verify-otp` (built in UC-01) to also sign the student in (set the JWT cookies), and make the frontend verify page redirect to the placeholder `/dashboard` instead of `/login` (decided in the UC-02 spec; the design's profile setup, step 3 of 3, arrives with UC-03, which then changes the redirect to profile setup). Update its tests and `api-contract.md`.
 - [ ] UC-24 Password Recovery and Change
   - Forgot password must also work for UNVERIFIED accounts; a successful reset also verifies the email.
@@ -62,5 +68,6 @@ Build 3 – Dashboard and Smart Virtual Room
 | Use case | Date | PR |
 |---|---|---|
 | UC-01 Registration and Email Verification | 2026-12-15 | #2, #3 |
+| UC-02 Login and Session Management | 2026-12-19 | (PR number after opening) |
 
 

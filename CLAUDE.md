@@ -9,7 +9,7 @@ Built by one team member with Claude Code. The team learns from specs, PRs and `
 - **Frontend** `frontend/`: Next.js App Router, JavaScript (no TypeScript), Tailwind CSS v4. Deployed on Vercel.
 - **Backend** `backend/`: Node.js, Express, Prisma, ES modules (`import`/`export`, `.js` in relative imports). Deployed on Render.
 - **Database**: PostgreSQL on Neon (free tier).
-- **Services**: Nodemailer (Gmail SMTP), Safepay sandbox, Cloudflare R2 (S3 SDK, presigned URLs), Agora Web SDK, AssemblyAI, node-cron.
+- **Services**: Nodemailer (SMTP through Brevo, see `docs/decisions/0003-email-via-brevo.md`), Safepay sandbox, Cloudflare R2 (S3 SDK, presigned URLs), Agora Web SDK, AssemblyAI, node-cron.
 - **Tests**: Vitest + Supertest in `backend/`.
 
 ## Commands

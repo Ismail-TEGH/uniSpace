@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 // Header (logo + links) and footer shared by the auth screens: register, verify, login.
-export default function AuthShell({ children }) {
+// `headerLink` picks the link on the right: "login" (default) or "register" (the login page shows "Create Account").
+export default function AuthShell({ children, headerLink = "login" }) {
   return (
     <div className="flex min-h-screen flex-col bg-page">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-5 py-4 sm:px-10">
@@ -20,7 +21,11 @@ export default function AuthShell({ children }) {
         <nav className="flex items-center gap-7 text-[15px]">
           {/* Help page does not exist yet. */}
           <a href="#" className="font-medium text-slate-700 hover:text-navy">Help Center</a>
-          <Link href="/login" className="font-semibold text-blue hover:text-navy">Log In</Link>
+          {headerLink === "register" ? (
+            <Link href="/register" className="font-semibold text-blue hover:text-navy">Create Account</Link>
+          ) : (
+            <Link href="/login" className="font-semibold text-blue hover:text-navy">Log In</Link>
+          )}
         </nav>
       </header>
 

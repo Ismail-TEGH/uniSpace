@@ -84,11 +84,11 @@ Source: `docs/srs/use-cases/UC-02-login-and-session-management.md` · Requiremen
 ## Tasks
 - [x] 1. Schema and migration: add `user_account.token_version` (Prisma `Int @default(0)`), one migration, `npm run migrate:test`, a schema test (default 0, not null, atomic increment). (Ask before changing the schema and before applying the migration.)
 - [x] 2. `POST /api/auth/login`: add `jsonwebtoken` (approved), `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` in `.env.example` and the startup check, one helper file for signing and setting cookies, zod validator, login service with the check order, per-IP and per-email limiters, `api-contract.md` entry, tests.
-- [ ] 3. Auth middleware, `POST /api/auth/refresh`, `POST /api/auth/logout` and `GET /api/auth/me`: add `cookie-parser` (approved) in `app.js`, access token check, `tv` and state re-check on refresh, `token_version` increment on logout, cookie clearing, contract entries, tests.
-- [ ] 4. `POST /api/auth/verify-otp` also signs the student in (sets the cookies after the commit); update its tests and its contract entry.
-- [ ] 5. Dev admin in `npm run seed:dev` (password from `SEED_ADMIN_PASSWORD`, not in `npm run seed`) and its test.
-- [ ] 6. Frontend login page `/login`: form, client checks, the four error states with the two-button unverified state, and the rate-limit and network states (read the five `log-in*` design files then).
-- [ ] 7. Frontend session handling: refresh-once logic in `src/lib/api.js`, placeholder `/dashboard` with Logout, and the verify page redirect to `/dashboard`.
+- [x] 3. Auth middleware, `POST /api/auth/refresh`, `POST /api/auth/logout` and `GET /api/auth/me`: add `cookie-parser` (approved) in `app.js`, access token check, `tv` and state re-check on refresh, `token_version` increment on logout, cookie clearing, contract entries, tests.
+- [x] 4. `POST /api/auth/verify-otp` also signs the student in (sets the cookies after the commit); update its tests and its contract entry. (Body is now the login user shape; message "Email verified. You are signed in.")
+- [x] 5. Dev admin in `npm run seed:dev` (password from `SEED_ADMIN_PASSWORD`, not in `npm run seed`) and its test.
+- [x] 6. Frontend login page `/login`: form, client checks, the four error states with the two-button unverified state, and the rate-limit and network states (read the five `log-in*` design files then).
+- [x] 7. Frontend session handling: refresh-once logic in `src/lib/api.js`, placeholder `/dashboard` with Logout, and the verify page redirect to `/dashboard`.
 
 ## Acceptance criteria
 - [ ] Given a verified, active student with the right password, when logging in, then 200, `access` and `refresh` cookies are set (httpOnly, 15 minutes and 7 days), and the response body contains no token.
