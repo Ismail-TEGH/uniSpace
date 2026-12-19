@@ -1,7 +1,7 @@
 # UniSpace progress
 
 ## Current
-- Use case: none. UC-02 is finished (see "Done"); open its PR and merge before starting the next use case.
+- Use case: UC-24, spec written (`specs/UC-24-password-recovery-and-change.md`). Review and commit it, then `/task UC-24 1`. (UC-02 is finished, see "Done"; its PR still has to be merged.)
 - UC-02 follow-ups (from the review, no code change yet):
   - Manual browser checks of UC-02 (login states, unverified buttons, refresh-once, logout) are still to be run by a person before the PR is merged.
   - The per-email login limiter counts successful logins too, so ten bad attempts lock a known email for 15 minutes (accepted in the spec). Option later: count failures only.
@@ -68,6 +68,6 @@ Build 3 – Dashboard and Smart Virtual Room
 | Use case | Date | PR |
 |---|---|---|
 | UC-01 Registration and Email Verification | 2026-12-15 | #2, #3 |
-| UC-02 Login and Session Management | 2026-12-19 | (PR number after opening) |
+| UC-02 Login and Session Management | 2026-12-19 | #6, #7 |
 
 
