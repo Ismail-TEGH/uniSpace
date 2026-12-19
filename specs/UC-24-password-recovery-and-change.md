@@ -91,8 +91,8 @@ Source: `docs/srs/use-cases/UC-24-password-recovery-and-change.md` · Requiremen
 - [x] 5. Frontend `/forgot-password` steps 1 and 2 (email and code, timer, resend, rate-limit and network states) and replace the placeholder `/forgot-password` links (read `forgot-password-1--email` and `-2--code`).
 - [x] 6. Frontend steps 3 and 4 (new password, return-to-code on `OTP_*` errors keeping the password, success page to `/login`) (read `forgot-password-3--new-password` and `-4--success`).
 - [x] 7. Extract the shared `Notice` (and `Card` if it repeats) into `components/ui` and use it in all four auth forms (`RegisterForm`, `VerifyForm`, `LoginForm`, `ForgotForm`); no behaviour change. Do it after task 6, before `/finish`.
-- [ ] 8. Frontend `/settings/password` (change password form with its errors) and a link from the placeholder `/dashboard` (read the password card of `settings` only).
-- [ ] 9. Docs: add the two decision rows to `docs/srs/05-decisions.md` (done with this spec), then `docs/LEARNING.md`, `PROGRESS.md` and the final `api-contract.md` check in `/finish`.
+- [x] 8. Frontend `/settings/password` (change password form with its errors) and a link from the placeholder `/dashboard` (read the password card of `settings` only).
+- [x] 9. Docs: add the two decision rows to `docs/srs/05-decisions.md` (done with this spec; verified), `api-contract.md` entries verified against the spec. `docs/LEARNING.md` and the final PROGRESS update stay in `/finish`.
 
 ## Acceptance criteria
 - [ ] Given a verified student, when asking for a reset code, then 200, a `RESET_PASSWORD` code (hash only, 10 minutes, 0 attempts) is stored and emailed, and older unused reset codes are retired.

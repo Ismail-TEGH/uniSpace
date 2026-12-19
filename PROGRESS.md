@@ -1,7 +1,12 @@
 ﻿# UniSpace progress
 
 ## Current
-- Use case: UC-24 (branch `feat/UC-24-password-recovery`, spec `specs/UC-24-password-recovery-and-change.md`). Tasks 1 to 7 done (task 7: shared `components/ui/Notice.js` and `Card.js` (sizes sm 480 / md 500 / lg 560) now used by the four auth forms, copies deleted; task 6: `/forgot-password` steps 3 and 4, with the four steps split into `components/auth/forgot/`; task 5: `/forgot-password` steps 1 and 2 in `ForgotForm.js`; spec now has task 7 = extract the shared `Notice`/`Card`, task 8 = `/settings/password`, task 9 = docs; `POST /api/auth/forgot-password`; private `activateAccount(tx, user)` helper extracted from `verifyOtp`; `POST /api/auth/reset-password`; `POST /api/auth/change-password`; 185 backend tests pass). Backend of UC-24 is complete. Next: task 8 (`/settings/password`). (UC-02 is finished, see "Done"; its PR still has to be merged.)
+- Use case: none. UC-24 is finished (see "Done"; its PR still has to be merged) and UC-02's PR too.
+- UC-24 follow-ups:
+  - Manual browser checks of UC-24 are still to be run by a person before the PR is merged (the acceptance criteria in the spec stay unticked until then): the four forgot-password steps, resend with cooldown, each `OTP_*` error returning to the code step with the password kept, the change-password errors, and an old session signed out after a change on another device.
+  - A real account answers forgot-password a few tens of milliseconds slower than an unknown email (accepted, documented in `api-contract.md`).
+  - `changePassword` runs one bcrypt compare while the user row is locked (accepted, commented in the code).
+  - Decision record: `docs/decisions/0005-password-reset-in-one-call.md`.
 - UC-02 follow-ups (from the review, no code change yet):
   - Manual browser checks of UC-02 (login states, unverified buttons, refresh-once, logout) are still to be run by a person before the PR is merged.
   - The per-email login limiter counts successful logins too, so ten bad attempts lock a known email for 15 minutes (accepted in the spec). Option later: count failures only.
@@ -24,15 +29,15 @@
 - Login also uses per-IP rate limits, so the trust-proxy check above affects `loginIpLimiter` too.
 
 ## Next
-1. Commit, push, review and merge the UC-02 PR, then `/clear`.
-2. `/spec UC-24` (Password Recovery and Change): next in the Build 1 order. It must raise `token_version` on a reset or change.
+1. Commit, push, review and merge the UC-24 PR (and the UC-02 PR if still open), then `/clear`.
+2. `/spec UC-04` (Role and University Access Control): next in the Build 1 order.
 
 ## Build plan
 Build 1 – Core platform
 - [x] UC-01 Registration and Email Verification
 - [x] UC-02 Login and Session Management
   - Change `POST /api/auth/verify-otp` (built in UC-01) to also sign the student in (set the JWT cookies), and make the frontend verify page redirect to the placeholder `/dashboard` instead of `/login` (decided in the UC-02 spec; the design's profile setup, step 3 of 3, arrives with UC-03, which then changes the redirect to profile setup). Update its tests and `api-contract.md`.
-- [ ] UC-24 Password Recovery and Change
+- [x] UC-24 Password Recovery and Change
   - Forgot password must also work for UNVERIFIED accounts; a successful reset also verifies the email.
   - **A password change or reset must increment `user_account.token_version`** (atomic `increment`, same transaction), so every older refresh token is refused (UC-02 spec; SRS: a password change ends old sessions). Add a test for it.
   - `/forgot-password` is a placeholder link today (verify page "already started registering" message, `AuthShell`, `RegisterForm`); build the page here.
@@ -71,5 +76,6 @@ Build 3 – Dashboard and Smart Virtual Room
 |---|---|---|
 | UC-01 Registration and Email Verification | 2026-12-15 | #2, #3 |
 | UC-02 Login and Session Management | 2026-12-19 | #6, #7 |
+| UC-24 Password Recovery and Change | 2026-12-19 | (add the PR number) |
 
 
