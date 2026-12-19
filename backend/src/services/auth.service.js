@@ -294,6 +294,40 @@ const sameHash = (a, b) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
+// Marks the account verified and ACTIVE, creates its wallet and gives the welcome bonus.
+// Runs inside the caller's transaction (tx), so it commits or rolls back with the caller's own writes.
+// Used by verifyOtp now and by resetPassword (unverified accounts) later: one bonus rule, one place.
+// `user` is a raw row with `id` and `university_id`. Returns the updated user_account row.
+async function activateAccount(tx, user) {
+  const setting = await tx.setting.findUnique({ where: { key: WELCOME_BONUS_KEY } });
+  const bonus = Number(setting?.value);
+  if (!Number.isInteger(bonus) || bonus < 0) {
+    throw new Error(`Setting ${WELCOME_BONUS_KEY} is missing or not a whole number`);
+  }
+
+  const activated = await tx.userAccount.update({
+    where: { id: user.id },
+    data: { isVerified: true, status: 'ACTIVE' },
+  });
+  const wallet = await tx.wallet.create({
+    data: { universityId: user.university_id, userId: user.id, campusCredits: bonus },
+  });
+  if (bonus > 0) {
+    await tx.walletTransaction.create({
+      data: {
+        universityId: user.university_id,
+        walletId: wallet.id,
+        currency: CURRENCY.CC,
+        amount: bonus,
+        direction: 'CREDIT',
+        reason: 'WELCOME_BONUS',
+        idempotencyKey: `welcome:${user.id}`,
+      },
+    });
+  }
+  return activated;
+}
+
 export async function verifyOtp({ email, code }) {
   const outcome = await prisma.$transaction(async (tx) => {
     // Lock order (Table 3.25): user first, then the OTP row. Parallel verifies of one account queue here.
@@ -321,33 +355,8 @@ export async function verifyOtp({ email, code }) {
     }
 
     // Correct code: everything below commits together or not at all.
-    const setting = await tx.setting.findUnique({ where: { key: WELCOME_BONUS_KEY } });
-    const bonus = Number(setting?.value);
-    if (!Number.isInteger(bonus) || bonus < 0) {
-      throw new Error(`Setting ${WELCOME_BONUS_KEY} is missing or not a whole number`);
-    }
-
     await tx.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
-    const verified = await tx.userAccount.update({
-      where: { id: user.id },
-      data: { isVerified: true, status: 'ACTIVE' },
-    });
-    const wallet = await tx.wallet.create({
-      data: { universityId: user.university_id, userId: user.id, campusCredits: bonus },
-    });
-    if (bonus > 0) {
-      await tx.walletTransaction.create({
-        data: {
-          universityId: user.university_id,
-          walletId: wallet.id,
-          currency: CURRENCY.CC,
-          amount: bonus,
-          direction: 'CREDIT',
-          reason: 'WELCOME_BONUS',
-          idempotencyKey: `welcome:${user.id}`,
-        },
-      });
-    }
+    const verified = await activateAccount(tx, user);
     return { user: verified };
   });
 

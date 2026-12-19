@@ -1,7 +1,7 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-24 (branch `feat/UC-24-password-recovery`, spec `specs/UC-24-password-recovery-and-change.md`). Task 1 done (`POST /api/auth/forgot-password`, 162 backend tests pass). Next: task 2 (extract the activate-account helper from `verifyOtp`), then task 3 (`reset-password`). (UC-02 is finished, see "Done"; its PR still has to be merged.)
+- Use case: UC-24 (branch `feat/UC-24-password-recovery`, spec `specs/UC-24-password-recovery-and-change.md`). Tasks 1 and 2 done (`POST /api/auth/forgot-password`; private `activateAccount(tx, user)` helper extracted from `verifyOtp`; 162 backend tests pass). Next: task 3 (`reset-password`). (UC-02 is finished, see "Done"; its PR still has to be merged.)
 - UC-02 follow-ups (from the review, no code change yet):
   - Manual browser checks of UC-02 (login states, unverified buttons, refresh-once, logout) are still to be run by a person before the PR is merged.
   - The per-email login limiter counts successful logins too, so ten bad attempts lock a known email for 15 minutes (accepted in the spec). Option later: count failures only.
@@ -49,6 +49,7 @@ Build 1 – Core platform
 
 Build 2 – Transactions and trust
 - [ ] UC-08 Wallet and Top-Up
+  - Move the wallet + welcome bonus part of `activateAccount` (in `auth.service.js`, added in UC-24 task 2) into `wallet.service.js` when the wallet domain is built.
 - [ ] UC-09 Request Tutoring Booking
 - [ ] UC-10 Request Freelance Booking
 - [ ] UC-11 Manage Booking Requests and Fulfilment

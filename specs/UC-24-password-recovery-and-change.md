@@ -85,7 +85,7 @@ Source: `docs/srs/use-cases/UC-24-password-recovery-and-change.md` · Requiremen
 
 ## Tasks
 - [x] 1. `POST /api/auth/forgot-password`: zod validator, new constants and limiters, `sendResetCodeEmail` in `mail.service.js`, service (lock user, retire old reset codes, store the hash, send after commit, not awaited, failures logged), same-answer behaviour for unknown email, admin and unverified-or-verified accounts, route, `api-contract.md` entry, tests.
-- [ ] 2. Extract the "activate the account, create the wallet, give the welcome bonus" block of `verifyOtp` into one helper in `auth.service.js`. No behaviour change; the UC-01 and UC-02 tests must still pass.
+- [x] 2. Extract the "activate the account, create the wallet, give the welcome bonus" block of `verifyOtp` into one helper in `auth.service.js`. No behaviour change; the UC-01 and UC-02 tests must still pass.
 - [ ] 3. `POST /api/auth/reset-password`: validator (password rules, 6-digit code), service (lock user then code, state checks, attempts, hash, `passwordChangedAt`, `token_version` increment, unverified-account activation through the helper from task 2), `sendPasswordChangedEmail` after commit, limiter, contract entry, tests.
 - [ ] 4. `POST /api/auth/change-password`: `requireAuth`, validator, service (lock user, check current, set hash, `passwordChangedAt`, increment), re-issue cookies for this device, limiters, password-changed email, contract entry, tests.
 - [ ] 5. Frontend `/forgot-password` steps 1 and 2 (email and code, timer, resend, rate-limit and network states) and replace the placeholder `/forgot-password` links (read `forgot-password-1--email` and `-2--code`).
