@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  forgotPassword,
   login,
   logout,
   me,
@@ -11,6 +12,9 @@ import {
 import { requireAuth } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
+  forgotCooldownLimiter,
+  forgotHourlyLimiter,
+  forgotIpLimiter,
   loginEmailLimiter,
   loginIpLimiter,
   registerLimiter,
@@ -20,6 +24,7 @@ import {
   verifyLimiter,
 } from '../middlewares/rateLimit.middleware.js';
 import {
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
   resendOtpSchema,
@@ -41,6 +46,15 @@ router.post(
   resendCooldownLimiter,
   resendHourlyLimiter,
   resendOtp,
+);
+
+router.post(
+  '/forgot-password',
+  forgotIpLimiter,
+  validate(forgotPasswordSchema),
+  forgotCooldownLimiter,
+  forgotHourlyLimiter,
+  forgotPassword,
 );
 
 export default router;

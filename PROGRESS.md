@@ -1,7 +1,7 @@
 # UniSpace progress
 
 ## Current
-- Use case: UC-24, spec written (`specs/UC-24-password-recovery-and-change.md`). Review and commit it, then `/task UC-24 1`. (UC-02 is finished, see "Done"; its PR still has to be merged.)
+- Use case: UC-24 (branch `feat/UC-24-password-recovery`, spec `specs/UC-24-password-recovery-and-change.md`). Task 1 done (`POST /api/auth/forgot-password`, 162 backend tests pass). Next: task 2 (extract the activate-account helper from `verifyOtp`), then task 3 (`reset-password`). (UC-02 is finished, see "Done"; its PR still has to be merged.)
 - UC-02 follow-ups (from the review, no code change yet):
   - Manual browser checks of UC-02 (login states, unverified buttons, refresh-once, logout) are still to be run by a person before the PR is merged.
   - The per-email login limiter counts successful logins too, so ten bad attempts lock a known email for 15 minutes (accepted in the spec). Option later: count failures only.
@@ -20,6 +20,7 @@
 - Review `npm audit` for dev dependencies (don't run `audit fix --force` blindly).
 - Set production variables only in Render (`SMTP_*`, `MAIL_FROM`, `OTP_SECRET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` different from dev; never `DEV_LOG_OTP`, never `SEED_ADMIN_PASSWORD`). Update the .docx report Section 1.10 (Brevo SMTP).
 - **Production Central Admin:** create it with a one-off script (for example `npm run create-admin`) with the email and password typed at run time, never stored in code or in a seed, and run it once against production. The dev admin from `npm run seed:dev` must never exist in production. (UC-02 spec; the script itself is a later task, not part of UC-02.)
+- **Central Admin password recovery:** the Central Admin cannot use forgot-password (UC-24: `otp_code.university_id` is NOT NULL and the admin has no university, so no code can be stored). Recovery goes through the create-admin script: add a `--reset-password` option to it when we build it (password typed at run time, never stored; it must also raise `token_version`).
 - Login also uses per-IP rate limits, so the trust-proxy check above affects `loginIpLimiter` too.
 
 ## Next

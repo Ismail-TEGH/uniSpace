@@ -34,18 +34,33 @@ export const createTransporter = () =>
 let transporter;
 const getTransporter = () => (transporter ??= createTransporter());
 
+// Local development helper: needs BOTH NODE_ENV=development and DEV_LOG_OTP=true.
+// An unset NODE_ENV (common on servers) does not count as development.
+// Called before sending, so the code is visible even if SMTP is down.
+function devLogCode(label, to, code) {
+  if (process.env.NODE_ENV === 'development' && process.env.DEV_LOG_OTP === 'true') {
+    console.log(`[dev] ${label} for ${to}: ${code}`);
+  }
+}
+
 // Throws if the email could not be sent; the caller decides what that means (never swallowed here).
 export async function sendOtpEmail(to, code) {
-  // Local development helper: needs BOTH NODE_ENV=development and DEV_LOG_OTP=true.
-  // An unset NODE_ENV (common on servers) does not count as development.
-  // Logged before sending, so the code is visible even if SMTP is down.
-  if (process.env.NODE_ENV === 'development' && process.env.DEV_LOG_OTP === 'true') {
-    console.log(`[dev] OTP for ${to}: ${code}`);
-  }
+  devLogCode('OTP', to, code);
   await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
     to,
     subject: 'Your UniSpace verification code',
     text: `Your UniSpace verification code is ${code}. It is valid for ${OTP_EXPIRY_MINUTES} minutes. If you did not register, ignore this email.`,
+  });
+}
+
+// Security email (UC-24): always sent, whatever the notification settings (Req 65).
+export async function sendResetCodeEmail(to, code) {
+  devLogCode('reset code', to, code);
+  await getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER,
+    to,
+    subject: 'Your UniSpace password reset code',
+    text: `Your UniSpace password reset code is ${code}. It is valid for ${OTP_EXPIRY_MINUTES} minutes. If you did not ask to reset your password, ignore this email; your password has not changed.`,
   });
 }

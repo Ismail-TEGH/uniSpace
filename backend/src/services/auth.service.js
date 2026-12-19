@@ -12,7 +12,7 @@ import {
   WELCOME_BONUS_KEY,
 } from '../constants.js';
 import { verifyRefreshToken } from '../utils/session.js';
-import { sendOtpEmail } from './mail.service.js';
+import { sendOtpEmail, sendResetCodeEmail } from './mail.service.js';
 
 // 6 random digits from a cryptographic source (not Math.random), zero-padded.
 export const generateOtp = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -45,16 +45,16 @@ async function findUniversityForEmail(email) {
 
 // Inside a transaction: a new code supersedes older unused ones, then the new hash is stored.
 // Shared by register and resend so both follow the same rule.
-async function replaceOtp(tx, { id, universityId }, codeHash) {
+async function replaceOtp(tx, { id, universityId }, codeHash, purpose = 'VERIFY_EMAIL') {
   await tx.otpCode.updateMany({
-    where: { userId: id, purpose: 'VERIFY_EMAIL', usedAt: null },
+    where: { userId: id, purpose, usedAt: null },
     data: { usedAt: new Date() },
   });
   await tx.otpCode.create({
     data: {
       universityId,
       userId: id,
-      purpose: 'VERIFY_EMAIL',
+      purpose,
       codeHash,
       expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
     },
@@ -156,6 +156,35 @@ export async function resendOtp({ email }) {
         'We could not send the code. Please try again in a minute.',
       );
     }
+  }
+}
+
+// UC-24. The caller always gets the same answer, so it never reveals whether an email is registered:
+// an unknown email and the admin (no university, so no code can be stored) just return. The mail is
+// sent after the commit and NOT awaited: waiting for it (or answering 502) would make a real account
+// slower or different. A failed send is logged, and the student asks again after the cooldown.
+export async function forgotPassword({ email }) {
+  const code = generateOtp();
+  const codeHash = hashOtp(code);
+
+  const shouldSend = await prisma.$transaction(async (tx) => {
+    // Lock the user row first (global lock order), so two requests for one account queue up.
+    const users = await tx.$queryRaw`
+      SELECT id, university_id FROM user_account WHERE email = ${email} FOR UPDATE`;
+    if (users.length === 0 || !users[0].university_id) return false;
+    await replaceOtp(
+      tx,
+      { id: users[0].id, universityId: users[0].university_id },
+      codeHash,
+      'RESET_PASSWORD',
+    );
+    return true;
+  });
+
+  if (shouldSend) {
+    sendResetCodeEmail(email, code).catch((err) => {
+      console.error('Reset code email failed:', err);
+    });
   }
 }
 

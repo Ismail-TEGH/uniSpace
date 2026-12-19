@@ -15,6 +15,11 @@ export const resendOtp = async (req, res) => {
   res.status(200).json(new ApiResponse(200, null, 'If the account exists, we sent a new code.'));
 };
 
+export const forgotPassword = async (req, res) => {
+  await authService.forgotPassword(req.body);
+  res.status(200).json(new ApiResponse(200, null, 'If the account exists, we sent a code.'));
+};
+
 // The service returns the user (with tokenVersion); only the safe fields go in the body, the tokens only in cookies.
 export const login = async (req, res) => {
   const user = await authService.login(req.body);

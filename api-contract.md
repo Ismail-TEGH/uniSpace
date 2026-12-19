@@ -137,6 +137,22 @@ Errors:
 Notes: limits are counted in memory, so they reset when the server restarts. The per-email limits count every request for that email, known or not.
 Screens: `verify-email-10-min-timer`, `verify--code-expired`, `verify--locked-after-5-attempts` (resend button)
 
+### POST /api/auth/forgot-password  (UC-24)
+Auth: none
+Request: `{ "email": "string" }`
+- The server trims and lower-cases `email`, same as register.
+200 data: `null` (message: "If the account exists, we sent a code.")
+- The answer is the same for an unknown email, the Central Admin, and any student account (verified, unverified or suspended). It never reveals who is registered.
+- For a student account: older unused `RESET_PASSWORD` codes are retired and a new 6-digit code (valid 10 minutes, 0 attempts) is stored as a hash and emailed after the commit. The email is not awaited, so a failed send is only logged on the server and never changes the answer; the student asks again after the cooldown. The code is never in the response. Codes for email verification (`VERIFY_EMAIL`) are not touched.
+- The Central Admin has no university, so no code can be stored: nothing is sent (recovery is a script, see `PROGRESS.md`).
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email format; `error.fields.email` |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP (any emails), or a second request for the same email within 60 seconds, or more than 5 for the same email in one hour |
+Notes: limits are counted in memory (their own counters, separate from resend-otp) and reset when the server restarts. The per-email limits count every request for that email, known or not. A real account answers a few tens of milliseconds slower than an unknown email (accepted: the limits cap how many probes anyone can make).
+Screens: `forgot-password-1--email`, `forgot-password-2--code` (resend)
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }
