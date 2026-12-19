@@ -2,6 +2,7 @@ import ApiResponse from '../utils/ApiResponse.js';
 import * as authService from '../services/auth.service.js';
 import { clearAuthCookies, setAuthCookies } from '../utils/session.js';
 import { REFRESH_COOKIE } from '../constants.js';
+import ApiError from '../utils/ApiError.js';
 
 // Thin: the validator already cleaned req.body; the service holds every rule.
 export const register = async (req, res) => {
@@ -31,7 +32,11 @@ export const refresh = async (req, res) => {
   try {
     user = await authService.refresh(req.cookies?.[REFRESH_COOKIE.name]);
   } catch (err) {
-    clearAuthCookies(res); // a refused session must not keep dead cookies; the error still goes to the client
+    // Only a real "session refused" answer (401 or 403) clears the cookies. A database or other server
+    // error says nothing about the session, so a valid session keeps its cookies. The error always rethrows.
+    if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403)) {
+      clearAuthCookies(res);
+    }
     throw err;
   }
   setAuthCookies(res, user);
@@ -39,8 +44,10 @@ export const refresh = async (req, res) => {
 };
 
 export const logout = async (req, res) => {
-  await authService.logout(req.cookies?.[REFRESH_COOKIE.name]);
+  // Cookies are cleared first: if the version increment fails (database error), the error still reaches
+  // the client as a 500, but the browser has already lost its cookies, so the student is signed out here.
   clearAuthCookies(res);
+  await authService.logout(req.cookies?.[REFRESH_COOKIE.name]);
   res.status(200).json(new ApiResponse(200, null, 'Logged out.'));
 };
 

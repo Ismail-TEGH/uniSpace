@@ -79,13 +79,14 @@ Errors:
 | 401 | `UNAUTHORIZED` | cookie missing, expired, tampered or an access token; the user no longer exists or is unverified; the token's version is older than the user's `token_version` (after logout, suspension or a password change) |
 | 403 | `ACCOUNT_SUSPENDED` | the account was suspended after login |
 | 403 | `UNIVERSITY_INACTIVE` | the student's university was switched off after login |
-Notes: on every error both cookies are cleared, so the frontend sends the student to `/login`. No rate limit. A refresh token that was already used stays valid until it expires or the version changes (no per-token reuse detection).
+| 500 | `INTERNAL_ERROR` | an unexpected server or database error (cookies are NOT cleared: the session may still be valid, and the frontend keeps the student signed in) |
+Notes: on every 401 and 403 both cookies are cleared, so the frontend sends the student to `/login`. No rate limit. A refresh token that was already used stays valid until it expires or the version changes (no per-token reuse detection).
 Screens: none (called by `src/lib/api.js` after a 401)
 
 ### POST /api/auth/logout  (UC-02)
 Auth: none needed (reads the `refresh` cookie if there is one)
 Request: no body
-200 data: `null`. Always 200. Both cookies are cleared (same name and path as when set).
+200 data: `null`. Always 200 for a missing, tampered, expired or outdated cookie. Both cookies are cleared (same name and path as when set), before the version is raised, so even if the database fails (500 `INTERNAL_ERROR`, never hidden) the browser has still lost its cookies.
 - If the refresh cookie has a valid signature (an expired one is accepted) and its version is still current, the user's `token_version` goes up by 1, which ends every refresh token of that user on every device. With no cookie, a tampered cookie or an already-outdated version, it only clears cookies and changes nothing.
 Notes: an access token already issued keeps working until it expires (at most 15 minutes).
 Screens: placeholder `/dashboard` (Logout button)

@@ -48,7 +48,7 @@ export default function DashboardPage() {
       // The cookies expire on their own, so we still leave; but we do not hide the failure.
       console.error("Logout request failed", err);
     }
-    router.push("/login");
+    router.replace("/login");
   }
 
   return (

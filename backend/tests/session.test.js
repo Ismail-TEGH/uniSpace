@@ -172,6 +172,18 @@ describe('POST /api/auth/refresh', () => {
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
+  test('a database error gives 500 and does NOT clear the cookies of a valid session', async () => {
+    const user = await makeUser();
+    const token = signRefreshToken(user);
+    vi.spyOn(console, 'error').mockImplementation(() => {}); // the error middleware logs it on purpose
+    vi.spyOn(prisma.userAccount, 'findUnique').mockRejectedValueOnce(new Error('db down'));
+    const res = await refreshWith(token);
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL_ERROR');
+    expect(res.headers['set-cookie'] ?? []).toEqual([]);
+    vi.restoreAllMocks();
+  });
+
   test('an unverified user gives 401', async () => {
     const user = await makeUser({ isVerified: false, status: 'UNVERIFIED' });
     const res = await refreshWith(signRefreshToken(user));
@@ -305,6 +317,16 @@ describe('POST /api/auth/logout', () => {
     const res = await logoutWith(signAccessToken(user));
     expect(res.status).toBe(200);
     expect(await tokenVersionOf(user.id)).toBe(0);
+  });
+
+  test('if the increment fails, the error is not hidden (500) but the cookies are still cleared', async () => {
+    const user = await makeUser();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(prisma.userAccount, 'updateMany').mockRejectedValueOnce(new Error('db down'));
+    const res = await logoutWith(signRefreshToken(user));
+    expect(res.status).toBe(500);
+    expectCleared(res);
+    vi.restoreAllMocks();
   });
 
   test('a stale token (old tv) cannot raise the version again', async () => {

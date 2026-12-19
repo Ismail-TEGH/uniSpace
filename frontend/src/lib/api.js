@@ -53,12 +53,14 @@ export async function apiFetch(path, options = {}) {
     try {
       await refreshSession();
     } catch (refreshErr) {
-      // A real "session over" answer (401 or 403) means log in again. A network error does not:
-      // the session may still be fine, so show the original error instead of logging the student out.
-      // A full page load (not router.push) also drops any stale page state. api.js is not a component,
-      // so it has no router.
+      // A real "session over" answer (401 or 403) means log in again. A network error or a server error
+      // (5xx, 429) does not: the session may still be fine, so show the original error instead of
+      // logging the student out. A full page load (not router.push) also drops any stale page state.
+      // api.js is not a component, so it has no router.
+      const sessionOver =
+        refreshErr instanceof ApiError && (refreshErr.status === 401 || refreshErr.status === 403);
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional hard navigation
-      if (refreshErr instanceof ApiError) window.location.href = "/login";
+      if (sessionOver) window.location.href = "/login";
       throw err;
     }
     return request(path, options); // the one retry: a second 401 is thrown, not refreshed again
