@@ -20,6 +20,14 @@ export const forgotPassword = async (req, res) => {
   res.status(200).json(new ApiResponse(200, null, 'If the account exists, we sent a code.'));
 };
 
+// No cookie: after a reset the student goes to login (spec Decisions).
+export const resetPassword = async (req, res) => {
+  await authService.resetPassword(req.body);
+  res
+    .status(200)
+    .json(new ApiResponse(200, null, 'Password changed. Log in with your new password.'));
+};
+
 // The service returns the user (with tokenVersion); only the safe fields go in the body, the tokens only in cookies.
 export const login = async (req, res) => {
   const user = await authService.login(req.body);

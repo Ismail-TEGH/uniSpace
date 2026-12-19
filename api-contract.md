@@ -153,6 +153,25 @@ Errors:
 Notes: limits are counted in memory (their own counters, separate from resend-otp) and reset when the server restarts. The per-email limits count every request for that email, known or not. A real account answers a few tens of milliseconds slower than an unknown email (accepted: the limits cap how many probes anyone can make).
 Screens: `forgot-password-1--email`, `forgot-password-2--code` (resend)
 
+### POST /api/auth/reset-password  (UC-24)
+Auth: none (no cookie is read or set)
+Request: `{ "email": "string", "code": "string", "newPassword": "string" }`
+- `email` is trimmed and lower-cased. `code` is exactly 6 digits. `newPassword` follows the register rules (8–72 characters, a letter and a digit). A body `universityId` is ignored.
+200 data: `null` (message: "Password changed. Log in with your new password.")
+- In one transaction: the code is marked used, the new bcrypt hash is stored, `passwordChangedAt` is set and `token_version` goes up by exactly 1, so every refresh token (all devices) stops working at once; an access token already issued works until it expires (at most 15 minutes).
+- An UNVERIFIED account is also verified and made ACTIVE, with its wallet and welcome bonus (once). The student then goes to login; no auto sign-in.
+- A "your password was changed" email is sent after the commit (not awaited; a failure is only logged).
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad email, code not 6 digits or weak new password; `error.fields`. Checked **before** the code, so it never adds an attempt |
+| 422 | `OTP_INVALID` | wrong code (`attempts + 1` is saved), no unused code, a used code, or an unknown email (same answer) |
+| 422 | `OTP_EXPIRED` | code older than 10 minutes (no attempt added) |
+| 422 | `OTP_LOCKED` | 5 wrong codes; the right code is refused afterwards too (no attempt added). Ask for a new code |
+| 429 | `RATE_LIMITED` | more than 10 requests in 15 minutes from one IP |
+Notes: the limit is counted in memory and resets when the server restarts. The Central Admin has no code, so gets `OTP_INVALID`.
+Screens: `forgot-password-3--new-password`, `forgot-password-4--success`
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }

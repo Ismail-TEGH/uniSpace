@@ -7,6 +7,7 @@ import {
   refresh,
   register,
   resendOtp,
+  resetPassword,
   verifyOtp,
 } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middlewares/auth.middleware.js';
@@ -21,6 +22,7 @@ import {
   resendCooldownLimiter,
   resendHourlyLimiter,
   resendIpLimiter,
+  resetIpLimiter,
   verifyLimiter,
 } from '../middlewares/rateLimit.middleware.js';
 import {
@@ -28,6 +30,7 @@ import {
   loginSchema,
   registerSchema,
   resendOtpSchema,
+  resetPasswordSchema,
   verifyOtpSchema,
 } from '../validators/auth.validator.js';
 
@@ -56,5 +59,7 @@ router.post(
   forgotHourlyLimiter,
   forgotPassword,
 );
+
+router.post('/reset-password', resetIpLimiter, validate(resetPasswordSchema), resetPassword);
 
 export default router;

@@ -12,7 +12,7 @@ import {
   WELCOME_BONUS_KEY,
 } from '../constants.js';
 import { verifyRefreshToken } from '../utils/session.js';
-import { sendOtpEmail, sendResetCodeEmail } from './mail.service.js';
+import { sendOtpEmail, sendPasswordChangedEmail, sendResetCodeEmail } from './mail.service.js';
 
 // 6 random digits from a cryptographic source (not Math.random), zero-padded.
 export const generateOtp = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -366,4 +366,57 @@ export async function verifyOtp({ email, code }) {
   }
   // The full row (with role, universityId, tokenVersion) so the controller can sign the student in.
   return outcome.user;
+}
+
+// UC-24. Code check and new password in one transaction. Lock order (Table 3.25): user, then the code row.
+// Every failure is the same shape as verifyOtp: returned inside the transaction so "attempts + 1" commits.
+export async function resetPassword({ email, code, newPassword }) {
+  // Slow on purpose (bcrypt), so it runs before the transaction and never holds a lock. It also runs for
+  // an unknown email, so "no such account" takes as long as "wrong code".
+  const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    const users = await tx.$queryRaw`
+      SELECT id, university_id, is_verified FROM user_account WHERE email = ${email} FOR UPDATE`;
+    if (users.length === 0) return { failure: 'OTP_INVALID' }; // same answer as a wrong code
+    const user = users[0];
+
+    const otps = await tx.$queryRaw`
+      SELECT id, code_hash, expires_at, attempts FROM otp_code
+      WHERE user_id = ${user.id}::uuid AND purpose = 'RESET_PASSWORD' AND used_at IS NULL
+      ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+    if (otps.length === 0) return { failure: 'OTP_INVALID' }; // none, or already used (also the admin)
+    const otp = otps[0];
+
+    // State checks after the locks, on fresh data. Locked and expired add no attempt.
+    if (otp.attempts >= OTP_MAX_ATTEMPTS) return { failure: 'OTP_LOCKED' };
+    if (new Date() > otp.expires_at) return { failure: 'OTP_EXPIRED' };
+
+    if (!sameHash(hashOtp(code), otp.code_hash)) {
+      const attempts = otp.attempts + 1;
+      await tx.otpCode.update({ where: { id: otp.id }, data: { attempts } });
+      return { failure: attempts >= OTP_MAX_ATTEMPTS ? 'OTP_LOCKED' : 'OTP_INVALID' };
+    }
+
+    // Correct code: all of this commits together or not at all.
+    await tx.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+    // Atomic increment ends every refresh token of every device (UC-02 token_version).
+    await tx.userAccount.update({
+      where: { id: user.id },
+      data: { passwordHash, passwordChangedAt: new Date(), tokenVersion: { increment: 1 } },
+    });
+    // The code proved the student owns the inbox, so an unverified account is verified too (spec Decisions).
+    if (!user.is_verified) await activateAccount(tx, user);
+    return {};
+  });
+
+  if (outcome.failure) {
+    const [status, message] = VERIFY_FAILURES[outcome.failure];
+    throw new ApiError(status, outcome.failure, message);
+  }
+
+  // After commit, not awaited: the password already changed, so a failed mail is only logged.
+  sendPasswordChangedEmail(email).catch((err) => {
+    console.error('Password changed email failed:', err);
+  });
 }

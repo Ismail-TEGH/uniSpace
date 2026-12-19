@@ -7,6 +7,7 @@ import {
   LOGIN_IP_RATE_LIMIT,
   REGISTER_RATE_LIMIT,
   RESEND_COOLDOWN_LIMIT,
+  RESET_IP_RATE_LIMIT,
   RESEND_HOURLY_LIMIT,
   RESEND_IP_RATE_LIMIT,
   VERIFY_RATE_LIMIT,
@@ -38,5 +39,6 @@ export const resendHourlyLimiter = makeLimiter(RESEND_HOURLY_LIMIT, byEmail);
 export const forgotIpLimiter = makeLimiter(FORGOT_IP_RATE_LIMIT);
 export const forgotCooldownLimiter = makeLimiter(FORGOT_COOLDOWN_LIMIT, byEmail);
 export const forgotHourlyLimiter = makeLimiter(FORGOT_HOURLY_LIMIT, byEmail);
+export const resetIpLimiter = makeLimiter(RESET_IP_RATE_LIMIT);
 export const loginIpLimiter = makeLimiter(LOGIN_IP_RATE_LIMIT);
 export const loginEmailLimiter = makeLimiter(LOGIN_EMAIL_RATE_LIMIT, byEmail);

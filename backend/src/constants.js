@@ -34,6 +34,7 @@ export const ACCESS_TOKEN_MINUTES = 15;
 export const FORGOT_IP_RATE_LIMIT = Object.freeze({ windowMinutes: 15, max: 10 }); // per IP
 export const FORGOT_COOLDOWN_LIMIT = Object.freeze({ windowMinutes: 1, max: 1 }); // per email: one code per 60 seconds
 export const FORGOT_HOURLY_LIMIT = Object.freeze({ windowMinutes: 60, max: 5 }); // per email: 5 codes per hour
+export const RESET_IP_RATE_LIMIT = Object.freeze({ windowMinutes: 15, max: 10 }); // per IP (the 5-attempt code lock protects each code)
 export const REFRESH_TOKEN_DAYS = 7;
 export const JWT_ALGORITHM = 'HS256'; // signed with this and verified with only this (no "alg" switching)
 export const ACCESS_COOKIE = Object.freeze({ name: 'access', path: '/' });

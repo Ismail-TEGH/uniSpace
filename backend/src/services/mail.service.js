@@ -55,6 +55,16 @@ export async function sendOtpEmail(to, code) {
 }
 
 // Security email (UC-24): always sent, whatever the notification settings (Req 65).
+export async function sendPasswordChangedEmail(to) {
+  await getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER,
+    to,
+    subject: 'Your UniSpace password was changed',
+    text: 'The password of your UniSpace account was just changed, and you were signed out of your other devices. If this was not you, reset your password now with "Forgot password?" on the login page.',
+  });
+}
+
+// Security email (UC-24): always sent, whatever the notification settings (Req 65).
 export async function sendResetCodeEmail(to, code) {
   devLogCode('reset code', to, code);
   await getTransporter().sendMail({

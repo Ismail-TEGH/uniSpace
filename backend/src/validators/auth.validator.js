@@ -23,6 +23,16 @@ export const resendOtpSchema = z.object({ email });
 
 export const forgotPasswordSchema = z.object({ email });
 
+// The password rules run here, before the service, so a weak password never costs a code attempt.
+export const resetPasswordSchema = z.object({
+  email,
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  newPassword: password,
+});
+
 // Login only checks the shape. The register password rules are not applied here, so a wrong
 // or old password gets INVALID_CREDENTIALS and never a hint about the rules.
 export const loginSchema = z.object({
