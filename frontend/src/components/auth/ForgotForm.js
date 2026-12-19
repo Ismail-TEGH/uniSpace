@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { apiFetch, ApiError } from "@/lib/api";
-import Input from "@/components/ui/Input";
-import Button from "@/components/ui/Button";
-import OtpInput from "@/components/auth/OtpInput";
+import EmailStep from "@/components/auth/forgot/EmailStep";
+import CodeStep from "@/components/auth/forgot/CodeStep";
+import NewPasswordStep from "@/components/auth/forgot/NewPasswordStep";
+import SuccessStep from "@/components/auth/forgot/SuccessStep";
 
 // Same email pattern as LoginForm and RegisterForm. The server still decides; this is quick feedback.
 const EMAIL_PATTERN = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
@@ -22,13 +22,6 @@ const TONES = {
   warning: "border-warning-icon/30 bg-warning-soft text-warning",
   info: "border-line bg-blue-tint text-blue-strong",
 };
-
-const MAIL_ICON = (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-slate-400">
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m3 7 9 6 9-6" />
-  </svg>
-);
 
 // Same markup as in VerifyForm and LoginForm (copied on purpose; one shared Notice comes in UC-24 task 7).
 function Notice({ kind, title, children }) {
@@ -52,36 +45,47 @@ const Card = ({ children }) => (
   </section>
 );
 
-function clock(s) {
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+// Same rules as the register form (8 to 72 characters, a letter, a digit, not trimmed).
+function checkPassword(password, confirm) {
+  const errors = {};
+  if (password.length < 8) errors.password = "Password must be at least 8 characters";
+  else if (password.length > 72) errors.password = "Password must be at most 72 characters";
+  else if (!/[A-Za-z]/.test(password)) errors.password = "Password must contain a letter";
+  else if (!/[0-9]/.test(password)) errors.password = "Password must contain a digit";
+  if (!errors.password && confirm !== password) errors.confirm = "Passwords do not match";
+  return errors;
 }
 
-function expiryText(s) {
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
-
+// The four steps (email, code, new password, success) live in components/auth/forgot/. This parent
+// owns ALL the state, so the typed password survives a trip back to the code step.
 export default function ForgotForm() {
-  const [step, setStep] = useState("email"); // email | code (steps 3 and 4 arrive in task 6)
+  const [step, setStep] = useState("email"); // email | code | password | done
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [passwordErrors, setPasswordErrors] = useState({});
   const [notice, setNotice] = useState(null); // { kind, title?, text, invalid? }
+  const [blockedBy, setBlockedBy] = useState(null); // null | "expired" | "locked" (the server refused the code)
   const [loading, setLoading] = useState(false);
   const [sentAt, setSentAt] = useState(null); // ms when the last code request succeeded
   const [lastTryAt, setLastTryAt] = useState(null); // ms of the last request, for the 60 s cooldown
   const [now, setNow] = useState(() => Date.now());
 
-  // One clock for both countdowns, only while the code step is shown; cleared when it is left.
+  // One clock for both countdowns, only while a step that uses them is shown; cleared when it is left.
   useEffect(() => {
-    if (step !== "code") return;
+    if (step !== "code" && step !== "password") return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [step]);
 
-  const expiresIn = sentAt ? Math.max(0, CODE_LIFETIME_S - Math.floor((now - sentAt) / 1000)) : null;
+  const timerExpired = sentAt !== null && now - sentAt >= CODE_LIFETIME_S * 1000;
+  const expired = blockedBy === "expired" || timerExpired;
+  const locked = blockedBy === "locked";
+  const expiresIn = expired ? 0 : sentAt ? Math.max(0, CODE_LIFETIME_S - Math.floor((now - sentAt) / 1000)) : null;
   const lastRequest = Math.max(sentAt || 0, lastTryAt || 0);
   const cooldown = lastRequest ? Math.max(0, RESEND_COOLDOWN_S - Math.floor((now - lastRequest) / 1000)) : 0;
-  const expired = step === "code" && expiresIn === 0;
 
   // Asks the server for a code. Returns true when the request was accepted.
   // The answer is the same for every email (api-contract), so the page never says if the account exists.
@@ -95,6 +99,7 @@ export default function ForgotForm() {
       setSentAt(tried);
       setLastTryAt(tried);
       setNow(tried);
+      setBlockedBy(null); // a new code replaces the expired or locked one
       return true;
     } catch (err) {
       // The server counts this try even when it fails, so start our cooldown too.
@@ -142,6 +147,12 @@ export default function ForgotForm() {
     }
   }
 
+  function changeEmail(value) {
+    setEmail(value);
+    setEmailError("");
+    setNotice(null);
+  }
+
   function changeCode(next) {
     setCode(next);
     if (notice) setNotice(null);
@@ -149,125 +160,153 @@ export default function ForgotForm() {
 
   function onContinue(e) {
     e.preventDefault();
-    if (expired) return;
+    if (expired || locked) return;
     if (code.length !== 6) {
       setNotice({ kind: "error", text: "Enter all 6 digits of the code.", invalid: true });
       return;
     }
-    // Task 6 goes to the new-password step here. The code is checked by POST /auth/reset-password
-    // together with the new password, so this step does not call the server.
+    // The code is checked by POST /auth/reset-password together with the new password,
+    // so this step does not call the server.
+    setNotice(null);
+    setStep("password");
   }
 
   function backToEmail() {
     setStep("email");
     setCode("");
     setNotice(null);
+    setBlockedBy(null);
+    setSentAt(null);
   }
 
-  if (step === "email") {
-    return (
-      <Card>
-        <div className="flex items-start justify-between gap-3">
-          <span className="flex size-14 items-center justify-center rounded-[14px] bg-blue-soft">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-blue">
-              <rect x="4" y="10" width="16" height="11" rx="2" />
-              <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-            </svg>
-          </span>
-          <span className="rounded-full bg-blue-soft px-3 py-1 text-xs font-bold text-blue-strong">Step 1 of 3</span>
-        </div>
-        <div>
-          <h1 className="font-display text-[28px] font-extrabold text-navy">Forgot your password?</h1>
-          <p className="mt-2 text-[15px] leading-normal text-slate-500">
-            Enter your university email. If an account exists, we will send a 6-digit code.
-          </p>
-        </div>
+  function changePassword(value) {
+    setPassword(value);
+    setPasswordErrors((errs) => ({ ...errs, password: undefined }));
+    setNotice(null);
+  }
 
-        {notice && <Notice kind={notice.kind} title={notice.title}>{notice.text}</Notice>}
+  function changeConfirm(value) {
+    setConfirm(value);
+    setPasswordErrors((errs) => ({ ...errs, confirm: undefined }));
+    setNotice(null);
+  }
 
-        <form onSubmit={onSendCode} noValidate className="flex flex-col gap-[22px]">
-          <Input
-            id="fp-email"
-            label="University email"
-            type="email"
-            icon={MAIL_ICON}
-            placeholder="yourname@uog.edu.pk"
-            autoComplete="email"
-            autoFocus
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setEmailError("");
-              setNotice(null);
-            }}
-            error={emailError}
-          />
-          <Button type="submit" loading={loading} loadingText="Sending code…">Send Code</Button>
-        </form>
+  // Sends email + code + new password in one call (spec decision). A wrong, expired or locked code
+  // sends the student back to the code step; the typed password stays in state.
+  async function onResetPassword(e) {
+    e.preventDefault();
+    if (loading) return;
+    const found = checkPassword(password, confirm);
+    if (Object.keys(found).length > 0) {
+      setPasswordErrors(found);
+      return;
+    }
+    setPasswordErrors({});
+    setNotice(null);
+    setLoading(true);
+    try {
+      await apiFetch("/auth/reset-password", { method: "POST", body: { email, code, newPassword: password } });
+      setPassword("");
+      setConfirm("");
+      setCode("");
+      setStep("done");
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        console.error("Reset-password request failed", err);
+        setNotice({ kind: "error", text: NETWORK_TEXT });
+      } else if (err.code === "OTP_INVALID") {
+        setCode("");
+        setNotice({ kind: "error", title: "That code is not correct.", text: "Enter the code again. Your new password is kept.", invalid: true });
+        setStep("code");
+      } else if (err.code === "OTP_EXPIRED") {
+        setCode("");
+        setBlockedBy("expired");
+        setStep("code");
+      } else if (err.code === "OTP_LOCKED") {
+        setCode("");
+        setBlockedBy("locked");
+        setStep("code");
+      } else if (err.code === "VALIDATION_ERROR") {
+        if (err.fields?.email) {
+          setEmailError(err.fields.email);
+          setStep("email");
+        } else if (err.fields?.code) {
+          setCode("");
+          setNotice({ kind: "error", text: "Enter all 6 digits of the code.", invalid: true });
+          setStep("code");
+        } else {
+          setPasswordErrors({ password: err.fields?.newPassword || err.message });
+        }
+      } else if (err.code === "RATE_LIMITED") {
+        setNotice({ kind: "error", text: "Too many attempts. Please wait a few minutes and try again." });
+      } else {
+        console.error("Reset-password failed", err.code, err.message);
+        setNotice({ kind: "error", text: err.message });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
 
-        <Link href="/login" className="self-center text-sm font-medium text-slate-700 hover:text-navy">← Back to log in</Link>
-      </Card>
+  const noticeEl = notice ? <Notice kind={notice.kind} title={notice.title}>{notice.text}</Notice> : null;
+
+  let blockedNotice = null;
+  if (locked) {
+    blockedNotice = (
+      <Notice kind="warning" title="This code is locked.">
+        There were 5 wrong tries. Request a new code to continue. Your new password is kept.
+      </Notice>
+    );
+  } else if (expired) {
+    blockedNotice = (
+      <Notice kind="warning" title="This code has expired.">
+        Codes are valid for 10 minutes. Request a new one to continue.
+      </Notice>
     );
   }
 
   return (
     <Card>
-      <div className="flex items-start justify-end">
-        <span className="rounded-full bg-blue-soft px-3 py-1 text-xs font-bold text-blue-strong">Step 2 of 3</span>
-      </div>
-      <div>
-        <h1 className="font-display text-[28px] font-extrabold text-navy">Enter the reset code</h1>
-        <p className="mt-2 text-[15px] leading-normal text-slate-500">
-          If an account exists for <strong className="break-all text-ink">{email}</strong>, we sent a 6-digit code to it. Check your inbox and spam folder.
-        </p>
-        <button type="button" onClick={backToEmail} className="mt-1.5 text-sm font-semibold text-blue hover:text-navy">Use a different email</button>
-      </div>
-
-      <form onSubmit={onContinue} noValidate className="flex flex-col gap-[22px]">
-        <div>
-          <div className="mb-2.5 flex items-baseline justify-between">
-            <label htmlFor="otp-1" className="text-sm font-semibold text-ink">Enter code</label>
-            {expiresIn !== null && (
-              <span className="text-sm text-slate-700">
-                Expires in <strong className="text-navy">{expiryText(expiresIn)}</strong>
-              </span>
-            )}
-          </div>
-          <OtpInput value={code} onChange={changeCode} invalid={Boolean(notice?.invalid)} disabled={expired || loading} autoFocus />
-          {!expired && !notice && (
-            <p className="mt-2 text-[13px] text-slate-500">5 attempts. After 5 wrong codes you must request a new one.</p>
-          )}
-        </div>
-
-        {expired && (
-          <Notice kind="warning" title="This code has expired.">
-            Codes are valid for 10 minutes. Request a new one to continue.
-          </Notice>
-        )}
-        {notice && <Notice kind={notice.kind} title={notice.title}>{notice.text}</Notice>}
-
-        {expired ? (
-          <Button type="button" onClick={onResend} loading={loading} loadingText="Sending…" disabled={cooldown > 0}>
-            {cooldown > 0 ? `Resend Code in ${clock(cooldown)}` : "Resend Code"}
-          </Button>
-        ) : (
-          <>
-            <Button type="submit" disabled={loading}>Continue</Button>
-            <p className="text-center text-sm text-slate-500">
-              Didn&apos;t get the code?{" "}
-              {cooldown > 0 ? (
-                <span className="font-semibold text-slate-400">Resend in {clock(cooldown)}</span>
-              ) : (
-                <button type="button" onClick={onResend} disabled={loading} className="font-semibold text-blue hover:text-navy disabled:text-slate-400">
-                  {loading ? "Sending…" : "Resend code"}
-                </button>
-              )}
-            </p>
-          </>
-        )}
-      </form>
-
-      <Link href="/login" className="self-center text-sm font-medium text-slate-700 hover:text-navy">← Back to log in</Link>
+      {step === "email" && (
+        <EmailStep
+          email={email}
+          emailError={emailError}
+          onEmailChange={changeEmail}
+          onSubmit={onSendCode}
+          loading={loading}
+          notice={noticeEl}
+        />
+      )}
+      {step === "code" && (
+        <CodeStep
+          email={email}
+          code={code}
+          onCodeChange={changeCode}
+          onContinue={onContinue}
+          onResend={onResend}
+          onBackToEmail={backToEmail}
+          expiresIn={expiresIn}
+          cooldown={cooldown}
+          blocked={expired || locked}
+          blockedNotice={blockedNotice}
+          notice={noticeEl}
+          invalid={Boolean(notice?.invalid)}
+          loading={loading}
+        />
+      )}
+      {step === "password" && (
+        <NewPasswordStep
+          password={password}
+          confirm={confirm}
+          errors={passwordErrors}
+          onPasswordChange={changePassword}
+          onConfirmChange={changeConfirm}
+          onSubmit={onResetPassword}
+          loading={loading}
+          notice={noticeEl}
+        />
+      )}
+      {step === "done" && <SuccessStep />}
     </Card>
   );
 }
