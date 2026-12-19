@@ -302,6 +302,24 @@ describe('reset-password: unverified account', () => {
   });
 });
 
+describe('reset-password: unverified account then verify-otp', () => {
+  test('running verify-otp with the old signup code after a reset never gives a second bonus', async () => {
+    await makeAccount(EMAIL, { verified: false });
+    const signupCode = sendOtpEmail.mock.calls.at(-1)[1];
+    await askForCode();
+    expect((await reset()).status).toBe(200);
+
+    const user = await userRow();
+    const res = await post('verify-otp', { email: EMAIL, code: signupCode });
+    expect(res.status).toBeGreaterThanOrEqual(400); // refused (ALREADY_VERIFIED or OTP_INVALID)
+    expect(res.status).toBeLessThan(500);
+    expect(await prisma.wallet.count({ where: { userId: user.id } })).toBe(1);
+    expect(
+      await prisma.walletTransaction.count({ where: { idempotencyKey: `welcome:${user.id}` } }),
+    ).toBe(1);
+  });
+});
+
 describe('reset-password: rate limit', () => {
   test('the 11th request from one IP gives 429 RATE_LIMITED', async () => {
     for (let i = 0; i < 10; i++) {

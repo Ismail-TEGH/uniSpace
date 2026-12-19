@@ -1,4 +1,5 @@
-// Business rules for registration and email verification (UC-01).
+// Business rules for registration, email verification (UC-01), login and sessions (UC-02),
+// and password recovery and change (UC-24).
 import bcrypt from 'bcryptjs';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import prisma from '../db/index.js';
@@ -381,6 +382,9 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
     const user = users[0];
 
     // State check after the lock, on fresh data. A refusal writes nothing.
+    // This bcrypt compare (about 250 ms) runs while the user row is locked, because it needs the locked
+    // row's hash. Accepted: the limiter (5 per 15 minutes per user) bounds it, and it stays well under
+    // Prisma's 5 s transaction timeout.
     if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
       return {
         failure: new ApiError(
