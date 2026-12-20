@@ -85,7 +85,7 @@ Source: `docs/srs/use-cases/UC-03-profile-management.md` · Requirements: 8, 9, 
 
 ## Tasks
 - [x] 1. Schema and migration (**ask first**): the six tables above, composite foreign keys, then a raw SQL migration for the CHECKs and the exclusion constraint; `npm run migrate:test`; Prisma client regenerated. No endpoint yet.
-- [ ] 2. Constants and seed: limits and the completeness item list in `src/constants.js`; about 40 skills for every environment and a few UoG courses on dev only in `prisma/seed.js`.
+- [x] 2. Constants and seed: limits and the completeness item list in `src/constants.js`; about 40 skills for every environment and a few UoG courses on dev only in `prisma/seed.js`.
 - [ ] 3. Catalogue endpoints (`GET` and `POST` for skills and courses): normalisation helper, validator, service, limiter, contract entries, tests.
 - [ ] 4. `GET` and `PUT /api/profile/me`: validator, service (lock the profile row, replace the sets, recompute `is_complete`, 404 on foreign course), `missingFor` function, completion percent, contract entries, tests. Picture is accepted as a key here but not yet signed.
 - [ ] 5. Picture upload: install the two S3 packages (approved in the spec review, `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`), `storage.service.js` for presigned PUT and GET, `HEAD` and `DELETE` of an object, `POST /api/profile/picture-upload-url`, the key-prefix check in the `PUT`, `.env.example` names, the CORS text for you, contract entry, tests with the storage client mocked.

@@ -1,7 +1,7 @@
 ﻿# UniSpace progress
 
 ## Current
-- Use case: UC-03, task 1 done (tables and constraints migrated on dev and test; `backend/tests/profile-schema.test.js`). Next: `/task UC-03 2` (constants and seed). Spec: `specs/UC-03-profile-management.md`, branch `feat/UC-03-profile-management`. 216 backend tests pass. UC-24 is finished (see "Done"; its PR still has to be merged) and UC-02's PR too.
+- Use case: UC-03, tasks 1 and 2 done (task 1: tables and constraints, `backend/tests/profile-schema.test.js`; task 2: UC-03 constants, `src/utils/normalize.js`, 40 global skills in `npm run seed`, UoG sample courses in `seed:dev`, `backend/tests/seed-catalogue.test.js`). Next: `/task UC-03 3` (catalogue endpoints; reuse `normalize.js`). Run `npm run seed:dev` on your dev branch to get the skills and courses. Spec: `specs/UC-03-profile-management.md`, branch `feat/UC-03-profile-management`. 230 backend tests pass. UC-24 is finished (see "Done"; its PR still has to be merged) and UC-02's PR too.
 - UC-24 follow-ups:
   - Manual browser checks of UC-24 are still to be run by a person before the PR is merged (the acceptance criteria in the spec stay unticked until then): the four forgot-password steps, resend with cooldown, each `OTP_*` error returning to the code step with the password kept, the change-password errors, and an old session signed out after a change on another device.
   - A real account answers forgot-password a few tens of milliseconds slower than an unknown email (accepted, documented in `api-contract.md`).
