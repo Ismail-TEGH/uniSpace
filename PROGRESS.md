@@ -1,7 +1,7 @@
 ﻿# UniSpace progress
 
 ## Current
-- Use case: none. UC-24 is finished (see "Done"; its PR still has to be merged) and UC-02's PR too.
+- Use case: UC-03, task 1 done (tables and constraints migrated on dev and test; `backend/tests/profile-schema.test.js`). Next: `/task UC-03 2` (constants and seed). Spec: `specs/UC-03-profile-management.md`, branch `feat/UC-03-profile-management`. 216 backend tests pass. UC-24 is finished (see "Done"; its PR still has to be merged) and UC-02's PR too.
 - UC-24 follow-ups:
   - Manual browser checks of UC-24 are still to be run by a person before the PR is merged (the acceptance criteria in the spec stay unticked until then): the four forgot-password steps, resend with cooldown, each `OTP_*` error returning to the code step with the password kept, the change-password errors, and an old session signed out after a change on another device.
   - A real account answers forgot-password a few tens of milliseconds slower than an unknown email (accepted, documented in `api-contract.md`).
@@ -46,6 +46,7 @@ Build 1 – Core platform
   - **Suspending a student must increment `user_account.token_version`** (atomic `increment`, same transaction), so their refresh tokens stop working at once (their access token lasts at most 15 minutes more). Add a test for it. Deactivating a university takes effect at the next login or refresh through the university check.
   - Build the admin UI over the existing `setting`, `university` and `university_domain` tables (created in UC-01) and replace seed-only data management. Changing `welcome_bonus` must affect only new registrations.
   - Confirm the full approved-domain list for each university (students and staff); manage it from the admin UI instead of the seed.
+  - **Review student-added catalogue entries (from UC-03):** `skill` and `course` rows added by students carry `created_by_id` and `created_at`. The admin UI (here and in UC-17) must let the admin list, merge duplicates and remove them, and manage the seeded lists.
 - [ ] UC-03 Profile Management
 - [ ] UC-05 Gig Management and Cheating Filter
 - [ ] UC-17 Content Moderation (flagged gigs part; review reports come with UC-14)
