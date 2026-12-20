@@ -1,5 +1,6 @@
 import { rateLimit } from 'express-rate-limit';
 import {
+  CATALOG_CREATE_RATE_LIMIT,
   CHANGE_IP_RATE_LIMIT,
   CHANGE_USER_RATE_LIMIT,
   FORGOT_COOLDOWN_LIMIT,
@@ -47,3 +48,5 @@ export const changeIpLimiter = makeLimiter(CHANGE_IP_RATE_LIMIT);
 export const changeUserLimiter = makeLimiter(CHANGE_USER_RATE_LIMIT, (req) => req.user.id);
 export const loginIpLimiter = makeLimiter(LOGIN_IP_RATE_LIMIT);
 export const loginEmailLimiter = makeLimiter(LOGIN_EMAIL_RATE_LIMIT, byEmail);
+// Must run after requireAuth. One counter per student for catalogue creates (skills and courses together).
+export const catalogCreateLimiter = makeLimiter(CATALOG_CREATE_RATE_LIMIT, (req) => req.user.id);

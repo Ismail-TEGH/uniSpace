@@ -3,6 +3,8 @@ import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import prisma from '../src/db/index.js';
 import {
   CATALOG_NAME_RULES,
+  COURSE_CODE_RULES,
+  COURSE_NAME_RULES,
   FEATURE_REQUIREMENTS,
   PROFILE_ITEMS,
   REQUIRED_PROFILE_ITEMS,
@@ -60,10 +62,12 @@ describe('profile constants', () => {
     expect(SEED_SKILLS.length).toBeGreaterThanOrEqual(40);
     const names = SEED_SKILLS.map(normalizeName);
     expect(new Set(names).size).toBe(names.length);
-    for (const name of [...SEED_SKILLS, ...DEV_COURSES.flatMap((c) => [c.code, c.name])]) {
-      expect(name.length).toBeGreaterThanOrEqual(CATALOG_NAME_RULES.min);
-      expect(name.length).toBeLessThanOrEqual(CATALOG_NAME_RULES.max);
-      expect(CATALOG_NAME_RULES.pattern.test(name)).toBe(true);
+    const fits = (text, rules) =>
+      text.length >= rules.min && text.length <= rules.max && rules.pattern.test(text);
+    for (const name of SEED_SKILLS) expect(fits(name, CATALOG_NAME_RULES)).toBe(true);
+    for (const { code, name } of DEV_COURSES) {
+      expect(fits(code, COURSE_CODE_RULES)).toBe(true);
+      expect(fits(name, COURSE_NAME_RULES)).toBe(true);
     }
   });
 });

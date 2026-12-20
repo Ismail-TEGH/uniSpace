@@ -16,3 +16,11 @@ export function requireAuth(req, res, next) {
   }
   next();
 }
+
+// Must run after requireAuth. The admin has no university and no student data, so student-only
+// routes (catalogue, profile) answer 403 for the ADMIN role. UC-04 will extend this into full role control.
+export function requireStudent(req, res, next) {
+  if (req.user.role !== 'STUDENT')
+    throw new ApiError(403, 'FORBIDDEN', 'This is for students only');
+  next();
+}

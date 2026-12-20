@@ -191,6 +191,54 @@ Errors:
 Notes: limits are counted in memory and reset when the server restarts.
 Screens: password card of `settings` (minimal `/settings/password` page)
 
+### GET /api/catalog/skills  (UC-03)
+Auth: `access` cookie, student only
+Query: `q` (optional, up to 50 characters)
+200 data: `{ "skills": [ { "id": "...", "name": "C++" } ] }`
+- Skills are global (the same list for every university). At most 20 results, sorted by name. With `q`, the skills whose normalised name contains the text (case, extra spaces ignored). Without `q`, the first 20. `%` and `_` in `q` are plain characters.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `q` longer than 50 characters; `error.fields` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+Screens: the skills picker of `profile-setup-step-3-of-3` and `my-profile`
+
+### GET /api/catalog/courses  (UC-03)
+Auth: `access` cookie, student only
+Query: `q` (optional, up to 50 characters)
+200 data: `{ "courses": [ { "id": "...", "code": "CS-301", "name": "Database Systems" } ] }`
+- Only courses of the student's own university (from the token; a `universityId` in the query is ignored). At most 20 results, sorted by code. With `q`, the courses whose name contains the text, or whose code matches it ignoring case, spaces and hyphens (`cs301` finds `CS-301`).
+Errors: same as `GET /api/catalog/skills`
+Screens: the courses picker of `profile-setup-step-3-of-3` and `my-profile`
+
+### POST /api/catalog/skills  (UC-03)
+Auth: `access` cookie, student only
+Request: `{ "name": "string" }`
+- Trimmed and repeated spaces collapsed first. Then 2 to 50 characters; letters, digits, spaces and `. + # -` only (so `C++`, `C#`, `Node.js` work).
+201 data: `{ "skill": { "id": "...", "name": "Data Analysis" } }` (a new skill; `created_by_id` is the caller)
+200 data: `{ "skill": { ... } }` (the name already exists, compared ignoring case and extra spaces; the **existing** entry comes back with its stored spelling and nothing is created)
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | name missing, too short or long, or has a character that is not allowed; `error.fields.name` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+| 429 | `RATE_LIMITED` | more than 20 creates in one hour for the signed-in student (skills and courses together; a request refused with 400 is not counted) |
+Notes: safe to repeat and safe when two students add the same name at once (the unique index decides; both get the same entry). The limit is counted in memory and resets when the server restarts.
+Screens: "add new" in the skills picker
+
+### POST /api/catalog/courses  (UC-03)
+Auth: `access` cookie, student only
+Request: `{ "code": "string", "name": "string" }`
+- Both are trimmed and repeated spaces collapsed first. `code`: 2 to 20 characters; letters, digits, spaces and `-` only. `name`: 2 to 100 characters; letters, digits, spaces and `. + # - & ( ) ,` only.
+- The course is made in the student's own university (from the token; a `universityId` in the body is ignored).
+201 data: `{ "course": { "id": "...", "code": "CS-301", "name": "Database Systems" } }`
+200 data: `{ "course": { ... } }` (a course with the same code already exists in this university, ignoring case, spaces and hyphens: `CS-301` = `CS 301` = `cs301`; the **existing** course comes back unchanged, even if the name sent differs)
+Errors: same as `POST /api/catalog/skills`; `error.fields` names `code`, `name` or both
+Notes: the same code in another university is a different course.
+Screens: "add new" in the courses picker
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }

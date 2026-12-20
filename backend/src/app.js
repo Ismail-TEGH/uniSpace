@@ -4,6 +4,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import healthcheckRouter from './routes/healthcheck.routes.js';
 import authRouter from './routes/auth.routes.js';
+import catalogRouter from './routes/catalog.routes.js';
 import { notFound, errorHandler } from './middlewares/error.middleware.js';
 
 const app = express();
@@ -15,6 +16,7 @@ app.use(cookieParser()); // fills req.cookies from the Cookie header (the auth t
 
 app.use('/api/healthcheck', healthcheckRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/catalog', catalogRouter);
 
 app.use(notFound);
 app.use(errorHandler);

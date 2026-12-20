@@ -52,10 +52,22 @@ export const PROFILE_LIMITS = Object.freeze({
   coursesMax: 15,
   availabilityMaxSlots: 28,
 });
+// Skill names (global). Checked after trim and collapsing repeated spaces.
 export const CATALOG_NAME_RULES = Object.freeze({
   min: 2,
   max: 50,
   pattern: /^[\p{L}\p{N} .+#-]+$/u, // letters, digits, spaces and . + # - (so C++, C#, Node.js work)
+});
+// Course code and course name have their own rules (a code is short, a name can say Calculus & Analytic Geometry (I)).
+export const COURSE_CODE_RULES = Object.freeze({
+  min: 2,
+  max: 20,
+  pattern: /^[\p{L}\p{N} -]+$/u, // letters, digits, spaces and -
+});
+export const COURSE_NAME_RULES = Object.freeze({
+  min: 2,
+  max: 100,
+  pattern: /^[\p{L}\p{N} .+#&(),-]+$/u, // letters, digits, spaces and . + # - & ( ) ,
 });
 export const CATALOG_SEARCH_LIMIT = 20; // results per search
 export const CATALOG_CREATE_RATE_LIMIT = Object.freeze({ windowMinutes: 60, max: 20 }); // per student
