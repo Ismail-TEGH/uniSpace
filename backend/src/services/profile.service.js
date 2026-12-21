@@ -1,0 +1,230 @@
+// Business rules for the student's own profile (UC-03). The profile is always the token's own:
+// userId and universityId come from the access token, never from the request.
+import prisma from '../db/index.js';
+import ApiError from '../utils/ApiError.js';
+import { FEATURE_REQUIREMENTS, PROFILE_ITEMS, REQUIRED_PROFILE_ITEMS } from '../constants.js';
+
+const pad = (number) => String(number).padStart(2, '0');
+// 990 -> "16:30". The end of a slot may be 1440, which is shown as "24:00".
+const toTime = (minute) => `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+
+// The shape of an empty profile (also what GET returns before the first save).
+const EMPTY_PROFILE = Object.freeze({
+  department: null,
+  degreeProgram: null,
+  semester: null,
+  bio: null,
+  interests: [],
+  strengths: [],
+  teachingApproach: null,
+  pictureKey: null,
+  ratingAverage: 0,
+  ratingCount: 0,
+  offeredSkills: [],
+  wantedSkills: [],
+  courses: [],
+  availability: [],
+});
+
+// Which of the 12 profile items are filled. Works on the profile view (below) and on a save request
+// mapped to the same field names, so the stored flag and the percentage use one definition.
+const filledItems = (view) => ({
+  picture: Boolean(view.pictureKey),
+  department: Boolean(view.department),
+  degreeProgram: Boolean(view.degreeProgram),
+  semester: view.semester != null,
+  courses: view.courses.length > 0,
+  skillsOffered: view.offeredSkills.length > 0,
+  skillsWanted: view.wantedSkills.length > 0,
+  availability: view.availability.length > 0,
+  bio: Boolean(view.bio),
+  interests: view.interests.length > 0,
+  strengths: view.strengths.length > 0,
+  teachingApproach: Boolean(view.teachingApproach),
+});
+
+export const computeIsComplete = (view) => {
+  const filled = filledItems(view);
+  return REQUIRED_PROFILE_ITEMS.every((item) => filled[item]);
+};
+
+export const computeCompletionPercent = (view) => {
+  const filled = filledItems(view);
+  const count = PROFILE_ITEMS.filter((item) => filled[item]).length;
+  return Math.round((count / PROFILE_ITEMS.length) * 100);
+};
+
+// What an action still needs, for example missingFor(view, 'TUTORING_GIG') -> ['courses', 'availability'].
+// UC-05 and UC-09 call this and answer 422 PROFILE_INCOMPLETE with the list in error.fields.
+// `view` is what loadProfile returns; null (no profile yet) is treated as an empty profile.
+export function missingFor(view, feature) {
+  const required = FEATURE_REQUIREMENTS[feature];
+  if (!required) throw new Error(`Unknown profile feature: ${feature}`);
+  const filled = filledItems(view ?? EMPTY_PROFILE);
+  return required.filter((item) => !filled[item]);
+}
+
+// Reads the caller's own profile into the view shape. Also filtered by universityId (decision A6).
+export async function loadProfile(userId, universityId) {
+  const row = await prisma.profile.findFirst({
+    where: { userId, universityId },
+    include: {
+      userSkills: { select: { kind: true, skill: { select: { id: true, name: true } } } },
+      userCourses: { select: { course: { select: { id: true, code: true, name: true } } } },
+      availability: { select: { dayOfWeek: true, startMinute: true, endMinute: true } },
+    },
+  });
+  if (!row) return { ...EMPTY_PROFILE, exists: false, isComplete: false };
+
+  const skillsOfKind = (kind) =>
+    row.userSkills
+      .filter((link) => link.kind === kind)
+      .map((link) => link.skill)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    exists: true,
+    isComplete: row.isComplete,
+    department: row.department,
+    degreeProgram: row.degreeProgram,
+    semester: row.semester,
+    bio: row.bio,
+    interests: row.interests,
+    strengths: row.strengths,
+    teachingApproach: row.teachingApproach,
+    pictureKey: row.pictureKey,
+    ratingAverage: row.ratingAverage,
+    ratingCount: row.ratingCount,
+    offeredSkills: skillsOfKind('OFFERED'),
+    wantedSkills: skillsOfKind('WANTED'),
+    courses: row.userCourses
+      .map((link) => link.course)
+      .sort((a, b) => a.code.localeCompare(b.code)),
+    availability: row.availability
+      .map((slot) => ({ day: slot.dayOfWeek, start: slot.startMinute, end: slot.endMinute }))
+      .sort((a, b) => a.day - b.day || a.start - b.start)
+      .map((slot) => ({ day: slot.day, start: toTime(slot.start), end: toTime(slot.end) })),
+  };
+}
+
+// What GET and PUT send back: the profile plus the numbers the screens need.
+export async function getProfile(userId, universityId) {
+  const { exists, isComplete, ...profile } = await loadProfile(userId, universityId);
+  return {
+    profile: { ...profile, pictureUrl: null }, // task 5 signs a short-lived download URL for pictureKey
+    isComplete,
+    completionPercent: computeCompletionPercent(profile),
+    missing: {
+      PROFILE: REQUIRED_PROFILE_ITEMS.filter((item) => !filledItems(profile)[item]),
+      TUTORING_GIG: missingFor(profile, 'TUTORING_GIG'),
+      FREELANCE_GIG: missingFor(profile, 'FREELANCE_GIG'),
+      BARTER: missingFor(profile, 'BARTER'),
+    },
+  };
+}
+
+const overlapError = () =>
+  new ApiError(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields', {
+    availability: 'Two slots on the same day overlap',
+  });
+
+// Two slots on the same day may touch (16:00-17:00 then 17:00-18:00) but not overlap.
+function assertNoOverlap(slots) {
+  const sorted = [...slots].sort((a, b) => a.day - b.day || a.startMinute - b.startMinute);
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (sorted[i].day === sorted[i - 1].day && sorted[i].startMinute < sorted[i - 1].endMinute)
+      throw overlapError();
+  }
+}
+
+// Replaces the whole profile in one transaction. Sending the same body twice leaves the same rows.
+export async function saveProfile(userId, universityId, input) {
+  assertNoOverlap(input.availability);
+
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        // The first save has no row to lock, so create it if it is missing (a no-op if two tabs race),
+        // then lock it. A second save of the same student waits here until the first one commits.
+        await tx.profile.createMany({ data: [{ userId, universityId }], skipDuplicates: true });
+        await tx.$queryRaw`SELECT user_id FROM profile WHERE user_id = ${userId}::uuid FOR UPDATE`;
+
+        // An id that does not exist, or a course of another university, is the same 404 (isolation).
+        const skillIds = [...input.offeredSkillIds, ...input.wantedSkillIds];
+        const [skillCount, courseCount] = await Promise.all([
+          skillIds.length ? tx.skill.count({ where: { id: { in: skillIds } } }) : 0,
+          input.courseIds.length
+            ? tx.course.count({ where: { id: { in: input.courseIds }, universityId } })
+            : 0,
+        ]);
+        if (skillCount !== skillIds.length)
+          throw new ApiError(404, 'NOT_FOUND', 'A selected skill was not found');
+        if (courseCount !== input.courseIds.length)
+          throw new ApiError(404, 'NOT_FOUND', 'A selected course was not found');
+
+        const isComplete = computeIsComplete({
+          ...input,
+          offeredSkills: input.offeredSkillIds,
+          wantedSkills: input.wantedSkillIds,
+          courses: input.courseIds,
+        });
+        await tx.profile.update({
+          where: { userId },
+          data: {
+            department: input.department,
+            degreeProgram: input.degreeProgram,
+            semester: input.semester,
+            bio: input.bio,
+            interests: input.interests,
+            strengths: input.strengths,
+            teachingApproach: input.teachingApproach,
+            pictureKey: input.pictureKey,
+            isComplete,
+          },
+        });
+
+        await Promise.all([
+          tx.userSkill.deleteMany({ where: { userId } }),
+          tx.userCourse.deleteMany({ where: { userId } }),
+          tx.availability.deleteMany({ where: { userId } }),
+        ]);
+        await tx.userSkill.createMany({
+          data: [
+            ...input.offeredSkillIds.map((skillId) => ({
+              userId,
+              universityId,
+              skillId,
+              kind: 'OFFERED',
+            })),
+            ...input.wantedSkillIds.map((skillId) => ({
+              userId,
+              universityId,
+              skillId,
+              kind: 'WANTED',
+            })),
+          ],
+        });
+        await tx.userCourse.createMany({
+          data: input.courseIds.map((courseId) => ({ userId, universityId, courseId })),
+        });
+        await tx.availability.createMany({
+          data: input.availability.map((slot) => ({
+            userId,
+            universityId,
+            dayOfWeek: slot.day,
+            startMinute: slot.startMinute,
+            endMinute: slot.endMinute,
+          })),
+        });
+      },
+      // Neon can be slow to wake, and this transaction makes about ten queries.
+      { timeout: 15000, maxWait: 15000 },
+    );
+  } catch (error) {
+    // The database constraint is the last guard. If a conflict still reaches it, answer 400, never 500.
+    if (/ex_availability_overlap/.test(`${error.message} ${JSON.stringify(error.meta ?? {})}`))
+      throw overlapError();
+    throw error;
+  }
+
+  return getProfile(userId, universityId);
+}

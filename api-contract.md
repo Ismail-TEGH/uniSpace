@@ -239,6 +239,65 @@ Errors: same as `POST /api/catalog/skills`; `error.fields` names `code`, `name` 
 Notes: the same code in another university is a different course.
 Screens: "add new" in the courses picker
 
+### GET /api/profile/me  (UC-03)
+Auth: `access` cookie, student only
+200 data:
+```json
+{
+  "profile": {
+    "department": "Computer Science", "degreeProgram": "BS Software Engineering", "semester": 6,
+    "bio": null, "interests": ["chess"], "strengths": [], "teachingApproach": null,
+    "pictureKey": null, "pictureUrl": null, "ratingAverage": 0, "ratingCount": 0,
+    "offeredSkills": [ { "id": "...", "name": "Python" } ],
+    "wantedSkills": [],
+    "courses": [ { "id": "...", "code": "CS-301", "name": "Database Systems" } ],
+    "availability": [ { "day": 1, "start": "16:00", "end": "18:00" } ]
+  },
+  "isComplete": true,
+  "completionPercent": 50,
+  "missing": { "PROFILE": [], "TUTORING_GIG": ["availability"], "FREELANCE_GIG": [], "BARTER": [] }
+}
+```
+- The profile is always the caller's own (from the token). A student who never saved gets the same shape with empty values, `isComplete: false` and `completionPercent: 0`; reading creates nothing.
+- `completionPercent` is computed on every read: filled items out of 12 (picture, department, degree program, semester, courses, offered skills, wanted skills, availability, bio, interests, strengths, teaching approach), rounded.
+- `isComplete` is the stored flag: department, degree program, semester, at least one course and one offered skill.
+- `missing`: item names still empty. `PROFILE` lists the five required items; the other keys list what each action needs (`TUTORING_GIG`: `courses`, `availability`; `FREELANCE_GIG` and `BARTER`: `skillsOffered`).
+- `availability`: `day` 1 (Monday) to 7, `start` and `end` as `HH:MM` in Pakistan time (`Asia/Karachi`); `24:00` is only an end. Sorted by day, then start. Skills sorted by name, courses by code.
+- `pictureKey` is the stored object key. `pictureUrl` is always `null` until the picture upload (task 5) adds a short-lived download URL.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+Screens: `my-profile`, the dashboard reminder card, `profile-setup-step-3-of-3` (to load saved values)
+
+### PUT /api/profile/me  (UC-03)
+Auth: `access` cookie, student only
+Request (every field is optional; the save **replaces the whole profile**, so a field that is missing or blank is cleared):
+```json
+{
+  "department": "Computer Science", "degreeProgram": "BS Software Engineering", "semester": 6,
+  "bio": "string", "teachingApproach": "string",
+  "interests": ["chess"], "strengths": ["SQL"],
+  "offeredSkillIds": ["uuid"], "wantedSkillIds": ["uuid"], "courseIds": ["uuid"],
+  "availability": [ { "day": 1, "start": "16:00", "end": "18:00" } ],
+  "pictureKey": "profiles/<userId>/<uuid>.jpg"
+}
+```
+- `department`, `degreeProgram`: 2 to 100 characters after trimming (blank clears). `semester`: whole number 1 to 12 (or `null`). `bio`, `teachingApproach`: up to 500 characters. `interests`, `strengths`: up to 10 items of 1 to 30 characters. `offeredSkillIds`, `wantedSkillIds`, `courseIds`: up to 15 UUIDs each, no repeats; a skill cannot be in both skill lists. `availability`: up to 28 slots; `start` before `end` on the same day, both on 30-minute steps; slots on one day may touch but not overlap.
+- `pictureKey` is only stored in this version (any text up to 200 characters). The `profiles/<userId>/` prefix check and the object check come with the picture upload (task 5).
+- A `userId` or `universityId` in the body is ignored.
+200 data: the same as `GET /api/profile/me` (the saved profile, `isComplete`, `completionPercent`, `missing`)
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | a field breaks a rule above, two slots overlap, or a skill is both offered and wanted; `error.fields` names each field (`availability` for any slot problem). Nothing is saved |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+| 404 | `NOT_FOUND` | a skill id does not exist, or a course id does not exist or belongs to another university (the same answer for both). Nothing is saved |
+Notes: safe to repeat (the same body twice gives the same result). The first save creates the profile. Two saves from two tabs run one after the other (the profile row is locked). `isComplete` is recomputed in the same transaction on every save.
+Screens: `profile-setup-step-3-of-3` ("Save & Continue"), `my-profile` (edit)
+
 ### GET /api/healthcheck  (Task 0)
 Auth: none
 200 data: { "status": "ok" }
