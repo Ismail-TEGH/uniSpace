@@ -67,10 +67,10 @@ export default function VerifyForm() {
   }, []);
 
   // After success the server has already signed the student in (cookies set by verify-otp),
-  // so show the message for a moment, then go to the dashboard. UC-03 will send them to profile setup.
+  // so show the message for a moment, then go to the profile setup (UC-03; it has a "Skip for now").
   useEffect(() => {
     if (view !== "done") return;
-    const id = setTimeout(() => router.push("/dashboard"), REDIRECT_DELAY_MS);
+    const id = setTimeout(() => router.push("/profile/setup"), REDIRECT_DELAY_MS);
     return () => clearTimeout(id);
   }, [view, router]);
 
@@ -189,9 +189,9 @@ export default function VerifyForm() {
         </div>
         <div role="status" className="text-center">
           <h1 className="font-display text-[28px] font-extrabold text-navy">Email verified</h1>
-          <p className="mt-2 text-[15px] leading-normal text-slate-500">Your account is ready. Taking you to your dashboard…</p>
+          <p className="mt-2 text-[15px] leading-normal text-slate-500">Your account is ready. Taking you to set up your profile…</p>
         </div>
-        <Link href="/dashboard" className="text-center text-sm font-semibold text-blue hover:text-navy">Go to your dashboard now</Link>
+        <Link href="/profile/setup" className="text-center text-sm font-semibold text-blue hover:text-navy">Set up your profile now</Link>
       </Card>
     );
   }
