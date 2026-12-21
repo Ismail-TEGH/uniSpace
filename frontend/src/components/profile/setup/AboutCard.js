@@ -4,9 +4,9 @@ import SectionCard from "./SectionCard";
 const BIO_MAX = 500; // mirrors the server limit in api-contract.md
 
 // Card 5, all optional. Interests and strengths are one comma-separated text box each; the form turns them into lists.
-export default function AboutCard({ bio, interests, strengths, teachingApproach, onChange, errors }) {
+export default function AboutCard({ bio, interests, strengths, teachingApproach, onChange, errors, number = 5, title = "About you" }) {
   return (
-    <SectionCard number={5} title="About you" badge="Optional">
+    <SectionCard number={number} title={title} badge="Optional">
       <Field id="p-bio" label="Short bio" required={false} error={errors.bio} hint={`${bio.length} / ${BIO_MAX}`}>
         <textarea
           id="p-bio"

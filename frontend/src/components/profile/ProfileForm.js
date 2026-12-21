@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import Button from "@/components/ui/Button";
 import Notice from "@/components/ui/Notice";
+import ProfileSummaryCard from "./ProfileSummaryCard";
 import BasicInfoCard from "./setup/BasicInfoCard";
 import AcademicCard from "./setup/AcademicCard";
 import SkillsCard from "./setup/SkillsCard";
@@ -87,9 +88,13 @@ function completion(f) {
   };
 }
 
-// The whole profile form (UC-03 setup page, and the My Profile edit page later). It owns all the state:
-// the cards in ./setup only get values and callbacks. After a good save it goes to `redirectTo`.
-export default function ProfileForm({ redirectTo, skipHref = "/dashboard", saveLabel = "Save & Continue", skipLabel = "Skip for Now" }) {
+// The whole profile form (UC-03 setup page and My Profile page). It owns all the state:
+// the cards in ./setup only get values and callbacks.
+//   variant "setup": numbered cards, features card; after a good save it goes to `redirectTo`.
+//   variant "edit":  the My Profile layout (summary card, design titles, no step numbers); after a good save it
+//                    stays on the page, reloads the saved values and shows "Profile saved".
+export default function ProfileForm({ variant = "setup", redirectTo, skipHref = "/dashboard", saveLabel = "Save & Continue", skipLabel = "Skip for Now" }) {
+  const edit = variant === "edit";
   const router = useRouter();
   const [state, setState] = useState("loading"); // loading | ready | error
   const [user, setUser] = useState(null);
@@ -167,8 +172,13 @@ export default function ProfileForm({ redirectTo, skipHref = "/dashboard", saveL
     setNotice(null);
     try {
       await apiFetch("/profile/me", { method: "PUT", body: toBody(form) });
-      router.push(redirectTo);
-      return; // the page changes; the button stays disabled until it does
+      if (!edit) {
+        router.push(redirectTo);
+        return; // the page changes; the button stays disabled until it does
+      }
+      // Reload so the form shows exactly what the server stored (sorted lists, a fresh picture URL).
+      await load();
+      setNotice({ kind: "success", text: "Profile saved." });
     } catch (err) {
       showSaveError(err);
     }
@@ -192,42 +202,82 @@ export default function ProfileForm({ redirectTo, skipHref = "/dashboard", saveL
 
   const { percent, missing } = completion(form);
 
+  // Edit mode: no step numbers and the My Profile titles. null hides the circle (SectionCard); undefined keeps the default.
+  const num = edit ? { number: null } : {};
+  const titles = edit
+    ? { academic: "Academic information", skills: "Courses and skills", availability: "Weekly availability", about: "About me" }
+    : {};
+
+  const noticeBox = notice && (
+    <div ref={noticeRef}>
+      <Notice kind={notice.kind} title={notice.title}>{notice.text}</Notice>
+    </div>
+  );
+  const cards = (
+    <>
+      <AcademicCard {...num} title={titles.academic} department={form.department} degreeProgram={form.degreeProgram} semester={form.semester} onChange={change} errors={errors} />
+      <SkillsCard {...num} title={titles.skills} courses={form.courses} offered={form.offered} wanted={form.wanted} onChange={change} errors={errors} />
+      <AvailabilityCard {...num} title={titles.availability} value={form.availability} onChange={(list) => change("availability", list)} error={errors.availability} />
+      <AboutCard
+        {...num}
+        title={titles.about}
+        bio={form.bio}
+        interests={form.interests}
+        strengths={form.strengths}
+        teachingApproach={form.teachingApproach}
+        onChange={change}
+        errors={errors}
+      />
+    </>
+  );
+
   return (
     <form onSubmit={onSave} noValidate className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
-          {notice && (
-            <div ref={noticeRef}>
-              <Notice kind={notice.kind} title={notice.title}>{notice.text}</Notice>
+      {edit ? (
+        <>
+          {noticeBox}
+          <div className="flex flex-wrap items-stretch gap-6">
+            <div className="flex min-w-0 flex-[999_1_520px] flex-col">
+              <ProfileSummaryCard
+                fullName={user.fullName}
+                universityName={user.universityName}
+                department={form.department}
+                degreeProgram={form.degreeProgram}
+                semester={form.semester}
+                bio={form.bio}
+                pictureUrl={pictureUrl}
+                onPictureChange={(key) => change("pictureKey", key)}
+                pictureError={errors.pictureKey}
+              />
             </div>
-          )}
-          <BasicInfoCard
-            fullName={user.fullName}
-            universityName={user.universityName}
-            pictureUrl={pictureUrl}
-            onPictureChange={(key) => change("pictureKey", key)}
-            pictureError={errors.pictureKey}
-          />
-          <AcademicCard department={form.department} degreeProgram={form.degreeProgram} semester={form.semester} onChange={change} errors={errors} />
-          <SkillsCard courses={form.courses} offered={form.offered} wanted={form.wanted} onChange={change} errors={errors} />
-          <AvailabilityCard value={form.availability} onChange={(list) => change("availability", list)} error={errors.availability} />
-          <AboutCard
-            bio={form.bio}
-            interests={form.interests}
-            strengths={form.strengths}
-            teachingApproach={form.teachingApproach}
-            onChange={change}
-            errors={errors}
-          />
+            <div className="flex min-w-0 flex-[1_1_260px] flex-col">
+              <CompletionCard percent={percent} missing={missing} />
+            </div>
+          </div>
+          {cards}
+        </>
+      ) : (
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
+            {noticeBox}
+            <BasicInfoCard
+              fullName={user.fullName}
+              universityName={user.universityName}
+              pictureUrl={pictureUrl}
+              onPictureChange={(key) => change("pictureKey", key)}
+              pictureError={errors.pictureKey}
+            />
+            {cards}
+          </div>
+          <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-5">
+            <CompletionCard percent={percent} missing={missing} />
+            <FeaturesCard />
+          </div>
         </div>
-        <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-5">
-          <CompletionCard percent={percent} missing={missing} />
-          <FeaturesCard />
-        </div>
-      </div>
+      )}
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-[18px]">
-        <p className="min-w-60 flex-1 text-sm text-slate-500">You can update this anytime from My Profile.</p>
+      <section className={`flex flex-wrap items-center gap-3 ${edit ? "justify-end" : "justify-between rounded-card border border-line bg-surface p-[18px]"}`}>
+        {!edit && <p className="min-w-60 flex-1 text-sm text-slate-500">You can update this anytime from My Profile.</p>}
         <Link
           href={skipHref}
           className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-control border border-line-strong bg-surface px-4 text-[15px] font-semibold text-navy"

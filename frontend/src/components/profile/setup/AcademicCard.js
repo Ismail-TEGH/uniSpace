@@ -4,9 +4,10 @@ import SectionCard from "./SectionCard";
 const SEMESTERS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 // Card 2. Department and degree program are free text in this use case (spec, open decision 3).
-export default function AcademicCard({ department, degreeProgram, semester, onChange, errors }) {
+// `number` and `title` default to the setup page's; My Profile passes number={null} to hide the step circle.
+export default function AcademicCard({ department, degreeProgram, semester, onChange, errors, number = 2, title = "Academic information" }) {
   return (
-    <SectionCard number={2} title="Academic information">
+    <SectionCard number={number} title={title}>
       <div className="grid gap-4 md:grid-cols-3">
         <Field id="p-department" label="Department" required error={errors.department}>
           <input

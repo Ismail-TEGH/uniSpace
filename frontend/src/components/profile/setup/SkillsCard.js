@@ -2,9 +2,9 @@ import TagPicker from "@/components/profile/TagPicker";
 import SectionCard from "./SectionCard";
 
 // Card 3. `onChange(field, list)` gets "courses", "offered" or "wanted" with the new list.
-export default function SkillsCard({ courses, offered, wanted, onChange, errors }) {
+export default function SkillsCard({ courses, offered, wanted, onChange, errors, number = 3, title = "Courses and skills" }) {
   return (
-    <SectionCard number={3} title="Courses and skills">
+    <SectionCard number={number} title={title}>
       <TagPicker
         id="p-courses"
         kind="courses"
