@@ -1,4 +1,5 @@
 // UC-01 tables: university, university_domain, user_account, otp_code, wallet, wallet_transaction, setting.
+// UC-03 tables are further down (profile, skill, course, user_skill, user_course, availability).
 // Rules Prisma can't express (CHECKs, the append-only trigger) are in the uc01_constraints migration.
 // The connection URL is not here: Prisma 7 reads it from prisma.config.js (migrations)
 // and from the driver adapter in src/db/index.js (queries).
@@ -43,6 +44,11 @@ enum LedgerDirection {
   DEBIT
 }
 
+enum SkillKind {
+  OFFERED
+  WANTED
+}
+
 // Global table: no university_id.
 model University {
   id        String   @id @default(uuid()) @db.Uuid
@@ -52,6 +58,7 @@ model University {
 
   domains UniversityDomain[]
   users   UserAccount[]
+  courses Course[]
 
   @@map("university")
 }
@@ -84,6 +91,11 @@ model UserAccount {
   university University? @relation(fields: [universityId], references: [id], onDelete: Restrict)
   otpCodes   OtpCode[]
   wallet     Wallet?
+  profile    Profile?
+
+  // Catalogue entries this student added (UC-03); the admin reviews them later (UC-17, UC-19).
+  skillsCreated  Skill[]
+  coursesCreated Course[]
 
   // Target of the composite foreign keys of the child tables.
   @@unique([id, universityId])
@@ -140,6 +152,119 @@ model WalletTransaction {
 
   @@index([walletId])
   @@map("wallet_transaction")
+}
+
+// UC-03 tables: profile, skill, course, user_skill, user_course, availability.
+// Rules Prisma can't express (CHECKs, the availability exclusion constraint) are in the uc03_constraints migration.
+// The profile row is created on the first save (not at registration). The three child tables hang on the profile
+// with a composite key (user_id, university_id), so they follow it and cannot point at another university's row.
+
+model Profile {
+  userId           String   @id @map("user_id") @db.Uuid
+  universityId     String   @map("university_id") @db.Uuid
+  department       String?
+  degreeProgram    String?  @map("degree_program")
+  semester         Int? // chk_semester: 1 to 12
+  bio              String?
+  interests        String[] @default([])
+  strengths        String[] @default([])
+  teachingApproach String?  @map("teaching_approach")
+  pictureKey       String?  @map("picture_key") // Cloudflare R2 object key; not in the SRS data dictionary (decision recorded)
+  ratingAverage    Float    @default(0) @map("rating_average") // filled by UC-14
+  ratingCount      Int      @default(0) @map("rating_count")
+  isComplete       Boolean  @default(false) @map("is_complete")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user         UserAccount    @relation(fields: [userId, universityId], references: [id, universityId])
+  userSkills   UserSkill[]
+  userCourses  UserCourse[]
+  availability Availability[]
+
+  // Target of the composite foreign keys of the child tables.
+  @@unique([userId, universityId])
+  @@map("profile")
+}
+
+// Global table: no university_id. createdBy is null for seeded skills.
+model Skill {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String
+  normalizedName String   @unique(map: "uq_skill_normalized") @map("normalized_name") // trimmed, single spaces, lower-case
+  createdById    String?  @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  createdBy  UserAccount? @relation(fields: [createdById], references: [id])
+  userSkills UserSkill[]
+
+  @@map("skill")
+}
+
+// University-owned. The code is unique per university once spaces and hyphens are ignored (CS-301 = CS 301).
+model Course {
+  id             String   @id @default(uuid()) @db.Uuid
+  universityId   String   @map("university_id") @db.Uuid
+  code           String
+  name           String
+  normalizedCode String   @map("normalized_code") // lower-case, no spaces or hyphens
+  createdById    String?  @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  university  University   @relation(fields: [universityId], references: [id])
+  createdBy   UserAccount? @relation(fields: [createdById], references: [id])
+  userCourses UserCourse[]
+
+  @@unique([universityId, normalizedCode], map: "uq_course_code")
+  @@unique([id, universityId]) // target of the composite foreign key of user_course
+  @@map("course")
+}
+
+model UserSkill {
+  id           String    @id @default(uuid()) @db.Uuid
+  universityId String    @map("university_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  skillId      String    @map("skill_id") @db.Uuid
+  kind         SkillKind
+
+  // Deleted with the profile. A skill that is still used cannot be deleted (UC-19 merge moves the links first).
+  profile Profile @relation(fields: [userId, universityId], references: [userId, universityId], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, skillId, kind], map: "uq_user_skill")
+  @@index([skillId])
+  @@map("user_skill")
+}
+
+model UserCourse {
+  id           String @id @default(uuid()) @db.Uuid
+  universityId String @map("university_id") @db.Uuid
+  userId       String @map("user_id") @db.Uuid
+  courseId     String @map("course_id") @db.Uuid
+
+  // Deleted with the profile. A course that is still used cannot be deleted.
+  // The course key includes university_id, so a course of another university cannot be linked.
+  profile Profile @relation(fields: [userId, universityId], references: [userId, universityId], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId, universityId], references: [id, universityId], onDelete: Restrict)
+
+  @@unique([userId, courseId], map: "uq_user_course")
+  @@index([courseId])
+  @@map("user_course")
+}
+
+// Weekly template in Asia/Karachi: day 1 (Monday) to 7, minutes since midnight in 30-minute steps.
+// Real bookings (UC-09) use exact timestamps; this table never holds a date.
+model Availability {
+  id           String @id @default(uuid()) @db.Uuid
+  universityId String @map("university_id") @db.Uuid
+  userId       String @map("user_id") @db.Uuid
+  dayOfWeek    Int    @map("day_of_week")
+  startMinute  Int    @map("start_minute")
+  endMinute    Int    @map("end_minute")
+
+  profile Profile @relation(fields: [userId, universityId], references: [userId, universityId], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("availability")
 }
 
 // Global table: no university_id. Holds values the admin can change, for example welcome_bonus.

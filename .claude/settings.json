@@ -18,7 +18,24 @@
       "Bash(git diff *)",
       "Bash(git diff)",
       "Bash(git log *)",
-      "Bash(git branch *)"
+      "Bash(git branch *)",
+      "PowerShell(npm test *)",
+      "PowerShell(npm test)",
+      "PowerShell(npm run lint *)",
+      "PowerShell(npm run lint)",
+      "PowerShell(npx vitest run *)",
+      "PowerShell(npx prisma generate *)",
+      "PowerShell(npx prisma generate)",
+      "PowerShell(npx prisma validate *)",
+      "PowerShell(npx prisma validate)",
+      "PowerShell(npx prisma format *)",
+      "PowerShell(npx prisma format)",
+      "PowerShell(git status *)",
+      "PowerShell(git status)",
+      "PowerShell(git diff *)",
+      "PowerShell(git diff)",
+      "PowerShell(git log *)",
+      "PowerShell(git branch *)"
     ],
     "ask": [
       "Bash(npm install *)",
@@ -27,7 +44,14 @@
       "Bash(npx prisma db *)",
       "Bash(git push *)",
       "Bash(git commit *)",
-      "Bash(git reset *)"
+      "Bash(git reset *)",
+      "PowerShell(npm install *)",
+      "PowerShell(npm i *)",
+      "PowerShell(npx prisma migrate *)",
+      "PowerShell(npx prisma db *)",
+      "PowerShell(git push *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git reset *)"
     ],
     "deny": [
       "Read(./**/.env)",

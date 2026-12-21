@@ -1,11 +1,25 @@
-﻿# UniSpace progress
+# UniSpace progress
 
 ## Current
-- Use case: none. UC-24 is finished (see "Done"; its PR still has to be merged) and UC-02's PR too.
+- Use case: none (UC-03 finished 2026-12-21; its PR, and the UC-24 and UC-02 PRs, still have to be merged).
+- UC-03 hand-offs (details in `docs/LEARNING.md`, decision `docs/decisions/0006-profile-picture-presigned-put-with-head-check.md`):
+  - Manual browser checks of UC-03 are still to be run by a person before the PR is merged (the acceptance criteria in the spec stay unticked until then): setup page states and "Skip for now", picker add-new, slot editor errors, picture upload (needs the CORS policy on the `unispace-dev` bucket and the four `R2_*` names in `backend/.env`), redirect after verify, the dashboard reminder, `/profile` edit, `/settings`.
+  - Run `npm run seed:dev` on your dev branch to get the 40 skills and the sample UoG courses.
+  - `requireStudent` (`auth.middleware.js`, 403 for the admin) is used by the profile and catalogue routes; **UC-04 will extend it** into full role and university access control.
+  - `missingFor(view, feature)` in `profile.service.js` is the one place UC-05 and UC-09 ask what a profile still lacks (answer 422 `PROFILE_INCOMPLETE` with the list in `error.fields`).
+  - Review fixes done in `/finish`: the saved picture key is compared again under the row lock, every save query also filters by `universityId`, a strict UUID pattern for keys, sequential awaits in the transaction, the PUT answer is read inside the transaction.
+  - The reviewer and test-writer agents had no shell on Windows (their tool list and the allow rules named `Bash`, the shell here is `PowerShell`); both names are now listed in `.claude/agents/*.md` and `.claude/settings.json`. Agent definitions load at session start, so check with a new session that `/finish` reviews can run `git diff main...HEAD`.
+  - Test run at close: 369 of 370 passed in the full run (the one failure is the UC-24 test below); after the review fixes `profile.test.js` and `picture.test.js` pass (84 tests). Run the full suite once more after merging.
+- UC-03 follow-ups:
+  - **The signed-in app shell (sidebar + top bar, the `(app)` layout) is still missing.** `/dashboard`, `/profile`, `/profile/setup` and `/settings` each have a temporary plain header. Build the shell before UC-05's pages (see the design's `my-profile` for the layout), then drop those headers.
+  - Orphan pictures: a picture that is uploaded to R2 but never saved with `PUT /api/profile/me` stays in the bucket. Later add a cleanup (a node-cron job, run only when due) that deletes unsaved objects under `profiles/` older than one day (an object is unsaved when no `profile.picture_key` points to it).
+  - The delete of the old picture after a save is not awaited; if it fails it is only logged, which also leaves an orphan for the same cleanup.
+  - A presigned PUT cannot check the file's real content (only the declared type and length); the `HEAD` check on save is the second guard. Looking at the file's first bytes would need more code, later if wanted.
 - UC-24 follow-ups:
   - Manual browser checks of UC-24 are still to be run by a person before the PR is merged (the acceptance criteria in the spec stay unticked until then): the four forgot-password steps, resend with cooldown, each `OTP_*` error returning to the code step with the password kept, the change-password errors, and an old session signed out after a change on another device.
   - A real account answers forgot-password a few tens of milliseconds slower than an unknown email (accepted, documented in `api-contract.md`).
   - `changePassword` runs one bcrypt compare while the user row is locked (accepted, commented in the code).
+  - reset-password parallel test can hit Prisma's 5 s transaction timeout (P2028 → 500) when Neon is slow; pass { timeout, maxWait } like profile save.
   - Decision record: `docs/decisions/0005-password-reset-in-one-call.md`.
 - UC-02 follow-ups (from the review, no code change yet):
   - Manual browser checks of UC-02 (login states, unverified buttons, refresh-once, logout) are still to be run by a person before the PR is merged.
@@ -29,7 +43,7 @@
 - Login also uses per-IP rate limits, so the trust-proxy check above affects `loginIpLimiter` too.
 
 ## Next
-1. Commit, push, review and merge the UC-24 PR (and the UC-02 PR if still open), then `/clear`.
+1. Commit, push, ask a teammate to review and merge the UC-03 PR (and the UC-24 and UC-02 PRs if still open), then `/clear`.
 2. `/spec UC-04` (Role and University Access Control): next in the Build 1 order.
 
 ## Build plan
@@ -46,7 +60,8 @@ Build 1 – Core platform
   - **Suspending a student must increment `user_account.token_version`** (atomic `increment`, same transaction), so their refresh tokens stop working at once (their access token lasts at most 15 minutes more). Add a test for it. Deactivating a university takes effect at the next login or refresh through the university check.
   - Build the admin UI over the existing `setting`, `university` and `university_domain` tables (created in UC-01) and replace seed-only data management. Changing `welcome_bonus` must affect only new registrations.
   - Confirm the full approved-domain list for each university (students and staff); manage it from the admin UI instead of the seed.
-- [ ] UC-03 Profile Management
+  - **Review student-added catalogue entries (from UC-03):** `skill` and `course` rows added by students carry `created_by_id` and `created_at`. The admin UI (here and in UC-17) must let the admin list, merge duplicates and remove them, and manage the seeded lists.
+- [x] UC-03 Profile Management
 - [ ] UC-05 Gig Management and Cheating Filter
 - [ ] UC-17 Content Moderation (flagged gigs part; review reports come with UC-14)
 - [ ] UC-06 Browse, Search and Recommendations
@@ -77,5 +92,6 @@ Build 3 – Dashboard and Smart Virtual Room
 | UC-01 Registration and Email Verification | 2026-12-15 | #2, #3 |
 | UC-02 Login and Session Management | 2026-12-19 | #6, #7 |
 | UC-24 Password Recovery and Change | 2026-12-19 | (add the PR number) |
+| UC-03 Profile Management | 2026-12-21 | (add the PR number) |
 
 

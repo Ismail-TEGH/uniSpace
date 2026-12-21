@@ -1,7 +1,7 @@
 ---
 name: test-writer
 description: Writes Vitest + Supertest tests for UniSpace business rules (escrow, booking status, 6-hour expiry, reminders, isolation, idempotency). Use when a spec lists tests that don't exist yet.
-tools: Read, Grep, Glob, Write, Edit, Bash
+tools: Read, Grep, Glob, Write, Edit, Bash, PowerShell
 model: sonnet
 ---
 

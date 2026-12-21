@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import Button from "@/components/ui/Button";
 import Notice from "@/components/ui/Notice";
+import ProfileReminder from "@/components/profile/ProfileReminder";
 
 // TEMPORARY page (UC-02): lets us try login, refresh and logout end to end.
 // Later use cases replace it with the real dashboard and the signed-in shell.
@@ -91,7 +92,8 @@ export default function DashboardPage() {
                 <dd className="text-right font-semibold text-ink">{ROLE_LABEL[user.role] || user.role}</dd>
               </div>
             </dl>
-            <Link href="/settings/password" className="text-center text-sm font-semibold text-blue hover:underline">Change password</Link>
+            {user.role === "STUDENT" && <ProfileReminder />}
+            <Link href="/settings" className="text-center text-sm font-semibold text-blue hover:underline">Settings</Link>
             <Button type="button" onClick={onLogout} loading={loggingOut} loadingText="Logging out…">Log Out</Button>
           </>
         )}

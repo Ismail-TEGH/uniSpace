@@ -189,7 +189,137 @@ Errors:
 | 422 | `SAME_PASSWORD` | the new password equals the current one (nothing changes) |
 | 429 | `RATE_LIMITED` | more than 20 requests in 15 minutes from one IP, or more than 5 in 15 minutes for the signed-in user |
 Notes: limits are counted in memory and reset when the server restarts.
-Screens: password card of `settings` (minimal `/settings/password` page)
+Screens: password card of `settings` (the `/settings` page)
+
+### GET /api/catalog/skills  (UC-03)
+Auth: `access` cookie, student only
+Query: `q` (optional, up to 50 characters)
+200 data: `{ "skills": [ { "id": "...", "name": "C++" } ] }`
+- Skills are global (the same list for every university). At most 20 results, sorted by name. With `q`, the skills whose normalised name contains the text (case, extra spaces ignored). Without `q`, the first 20. `%` and `_` in `q` are plain characters.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `q` longer than 50 characters; `error.fields` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+Screens: the skills picker of `profile-setup-step-3-of-3` and `my-profile`
+
+### GET /api/catalog/courses  (UC-03)
+Auth: `access` cookie, student only
+Query: `q` (optional, up to 50 characters)
+200 data: `{ "courses": [ { "id": "...", "code": "CS-301", "name": "Database Systems" } ] }`
+- Only courses of the student's own university (from the token; a `universityId` in the query is ignored). At most 20 results, sorted by code. With `q`, the courses whose name contains the text, or whose code matches it ignoring case, spaces and hyphens (`cs301` finds `CS-301`).
+Errors: same as `GET /api/catalog/skills`
+Screens: the courses picker of `profile-setup-step-3-of-3` and `my-profile`
+
+### POST /api/catalog/skills  (UC-03)
+Auth: `access` cookie, student only
+Request: `{ "name": "string" }`
+- Trimmed and repeated spaces collapsed first. Then 2 to 50 characters; letters, digits, spaces and `. + # -` only (so `C++`, `C#`, `Node.js` work).
+201 data: `{ "skill": { "id": "...", "name": "Data Analysis" } }` (a new skill; `created_by_id` is the caller)
+200 data: `{ "skill": { ... } }` (the name already exists, compared ignoring case and extra spaces; the **existing** entry comes back with its stored spelling and nothing is created)
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | name missing, too short or long, or has a character that is not allowed; `error.fields.name` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+| 429 | `RATE_LIMITED` | more than 20 creates in one hour for the signed-in student (skills and courses together; a request refused with 400 is not counted) |
+Notes: safe to repeat and safe when two students add the same name at once (the unique index decides; both get the same entry). The limit is counted in memory and resets when the server restarts.
+Screens: "add new" in the skills picker
+
+### POST /api/catalog/courses  (UC-03)
+Auth: `access` cookie, student only
+Request: `{ "code": "string", "name": "string" }`
+- Both are trimmed and repeated spaces collapsed first. `code`: 2 to 20 characters; letters, digits, spaces and `-` only. `name`: 2 to 100 characters; letters, digits, spaces and `. + # - & ( ) ,` only.
+- The course is made in the student's own university (from the token; a `universityId` in the body is ignored).
+201 data: `{ "course": { "id": "...", "code": "CS-301", "name": "Database Systems" } }`
+200 data: `{ "course": { ... } }` (a course with the same code already exists in this university, ignoring case, spaces and hyphens: `CS-301` = `CS 301` = `cs301`; the **existing** course comes back unchanged, even if the name sent differs)
+Errors: same as `POST /api/catalog/skills`; `error.fields` names `code`, `name` or both
+Notes: the same code in another university is a different course.
+Screens: "add new" in the courses picker
+
+### GET /api/profile/me  (UC-03)
+Auth: `access` cookie, student only
+200 data:
+```json
+{
+  "profile": {
+    "department": "Computer Science", "degreeProgram": "BS Software Engineering", "semester": 6,
+    "bio": null, "interests": ["chess"], "strengths": [], "teachingApproach": null,
+    "pictureKey": null, "pictureUrl": null, "ratingAverage": 0, "ratingCount": 0,
+    "offeredSkills": [ { "id": "...", "name": "Python" } ],
+    "wantedSkills": [],
+    "courses": [ { "id": "...", "code": "CS-301", "name": "Database Systems" } ],
+    "availability": [ { "day": 1, "start": "16:00", "end": "18:00" } ]
+  },
+  "isComplete": true,
+  "completionPercent": 50,
+  "missing": { "PROFILE": [], "TUTORING_GIG": ["availability"], "FREELANCE_GIG": [], "BARTER": [] }
+}
+```
+- The profile is always the caller's own (from the token). A student who never saved gets the same shape with empty values, `isComplete: false` and `completionPercent: 0`; reading creates nothing.
+- `completionPercent` is computed on every read: filled items out of 12 (picture, department, degree program, semester, courses, offered skills, wanted skills, availability, bio, interests, strengths, teaching approach), rounded.
+- `isComplete` is the stored flag: department, degree program, semester, at least one course and one offered skill.
+- `missing`: item names still empty. `PROFILE` lists the five required items; the other keys list what each action needs (`TUTORING_GIG`: `courses`, `availability`; `FREELANCE_GIG` and `BARTER`: `skillsOffered`).
+- `availability`: `day` 1 (Monday) to 7, `start` and `end` as `HH:MM` in Pakistan time (`Asia/Karachi`); `24:00` is only an end. Sorted by day, then start. Skills sorted by name, courses by code.
+- `pictureKey` is the stored object key. `pictureUrl` is a presigned download URL valid for 5 minutes, or `null` when there is no picture or signing failed (the failure is logged and the rest of the profile still loads). Ask again for a fresh URL after it expires.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+Screens: `my-profile`, the dashboard reminder card, `profile-setup-step-3-of-3` (to load saved values)
+
+### PUT /api/profile/me  (UC-03)
+Auth: `access` cookie, student only
+Request (every field is optional; the save **replaces the whole profile**, so a field that is missing or blank is cleared):
+```json
+{
+  "department": "Computer Science", "degreeProgram": "BS Software Engineering", "semester": 6,
+  "bio": "string", "teachingApproach": "string",
+  "interests": ["chess"], "strengths": ["SQL"],
+  "offeredSkillIds": ["uuid"], "wantedSkillIds": ["uuid"], "courseIds": ["uuid"],
+  "availability": [ { "day": 1, "start": "16:00", "end": "18:00" } ],
+  "pictureKey": "profiles/<userId>/<uuid>.jpg"
+}
+```
+- `department`, `degreeProgram`: 2 to 100 characters after trimming (blank clears). `semester`: whole number 1 to 12 (or `null`). `bio`, `teachingApproach`: up to 500 characters. `interests`, `strengths`: up to 10 items of 1 to 30 characters. `offeredSkillIds`, `wantedSkillIds`, `courseIds`: up to 15 UUIDs each, no repeats; a skill cannot be in both skill lists. `availability`: up to 28 slots; `start` before `end` on the same day, both on 30-minute steps; slots on one day may touch but not overlap.
+- `pictureKey` (or `null` to remove the picture) must be a key from `POST /api/profile/picture-upload-url` for **this** account: `profiles/<your userId>/<uuid>.jpg|png|webp`, otherwise 400 on `pictureKey`. When the key differs from the saved one, the server first asks R2 about the object (`HEAD`): it must exist, be 5 MB or less and be a JPG, PNG or WebP, otherwise 400 on `pictureKey` and nothing is saved. A key equal to the saved one is not checked again; if another tab replaced the picture between that check and the save, the key is refused with the same 400 (`pictureKey`, "please upload it again") instead of being saved unchecked. If R2 cannot be reached, 502 `STORAGE_UNAVAILABLE` and nothing is saved.
+- When a save replaces or removes the picture, the old R2 object is deleted after the save, in the background. If that delete fails it is only logged; the response is still 200.
+- A `userId` or `universityId` in the body is ignored.
+200 data: the same as `GET /api/profile/me` (the saved profile, `isComplete`, `completionPercent`, `missing`)
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | a field breaks a rule above, two slots overlap, or a skill is both offered and wanted; `error.fields` names each field (`availability` for any slot problem). Nothing is saved |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+| 404 | `NOT_FOUND` | a skill id does not exist, or a course id does not exist or belongs to another university (the same answer for both). Nothing is saved |
+| 502 | `STORAGE_UNAVAILABLE` | a new `pictureKey` was sent and R2 could not be reached for the check. Nothing is saved |
+Notes: safe to repeat (the same body twice gives the same result). The first save creates the profile. Two saves from two tabs run one after the other (the profile row is locked). `isComplete` is recomputed in the same transaction on every save.
+Screens: `profile-setup-step-3-of-3` ("Save & Continue"), `my-profile` (edit)
+
+### POST /api/profile/picture-upload-url  (UC-03)
+Auth: `access` cookie, student only
+Request: `{ "contentType": "image/jpeg", "sizeBytes": 1048576 }`
+- `contentType`: `image/jpeg`, `image/png` or `image/webp`. `sizeBytes`: whole number, 1 to 5 242 880 (5 MB).
+200 data:
+```json
+{ "uploadUrl": "https://<account>.r2.cloudflarestorage.com/<bucket>/profiles/<userId>/<uuid>.jpg?X-Amz-...", "key": "profiles/<userId>/<uuid>.jpg", "expiresInSeconds": 300 }
+```
+- The browser then sends `PUT <uploadUrl>` with the file as the body and **exactly** the same `Content-Type` header (no cookies; this goes to R2, not to our API). The type and the length are signed, so R2 refuses anything else (403). The URL works for 5 minutes.
+- Then send `key` as `pictureKey` in `PUT /api/profile/me`. Nothing is stored in our database until that save.
+- The key is always under the caller's own `profiles/<userId>/` prefix.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | wrong `contentType`, `sizeBytes` over 5 MB, zero or not a whole number; `error.fields` names `contentType` or `sizeBytes` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+| 502 | `STORAGE_UNAVAILABLE` | the URL could not be signed (logged with `console.error`) |
+Notes: the bucket needs a CORS rule that allows `PUT` with the `Content-Type` header from the frontend origin. A picture that is uploaded but never saved stays in R2 (see the orphan follow-up in `PROGRESS.md`).
+Screens: `profile-setup-step-3-of-3` (picture uploader), `my-profile`
 
 ### GET /api/healthcheck  (Task 0)
 Auth: none
