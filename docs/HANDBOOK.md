@@ -2,10 +2,9 @@
 
 A guide to the project for the team, in simple words. It is built from the real code, the specs, `api-contract.md`, `docs/decisions/`, `docs/srs/05-decisions.md` and `docs/LEARNING.md`.
 
-- **Last updated:** UC-03 task 2 (UC-01, UC-02 and UC-24 are built; UC-03 is in progress).
+- **Last updated:** 2026-12-21, UC-03 finished (UC-01, UC-02, UC-24 and UC-03 are built).
 - **Keep it true:** `/finish` updates this file for each use case. If the code and this file disagree, the code wins and this file has a bug.
 - **Reading order for files:** see [READING-PLAN.md](READING-PLAN.md). **Where we are:** [PROGRESS.md](../PROGRESS.md).
-- **Marked "planned":** UC-03 tasks 3 to 11 (catalogue and profile endpoints, picture upload, profile pages) are in the spec but not built. Their flows below are labelled *planned*.
 
 ## Contents
 1. [The big picture](#1-the-big-picture)
@@ -37,7 +36,7 @@ Paid bookings use **escrow**: the money is held until the student confirms, and 
 | UC-01 | Register, verify the email with a 6-digit code, welcome bonus | Done |
 | UC-02 | Log in, stay signed in (refresh), log out | Done |
 | UC-24 | Forgot password, reset, change password | Done |
-| UC-03 | Profile, skills, courses, weekly availability, picture | In progress (tables and seed done) |
+| UC-03 | Profile, skills, courses, weekly availability, picture | Done (browser checks still by hand) |
 | UC-04 onward | Roles, gigs, wallet, bookings, barter, reviews, admin, room | Not started (see `docs/srs/use-cases/`) |
 
 ### How the pieces connect
@@ -48,8 +47,8 @@ flowchart LR
   N -->|"rewrite: same origin"| E["Express on Render<br/>routes, validators, services"]
   E -->|"Prisma + pg adapter<br/>pooled URL"| D[("Neon PostgreSQL")]
   E -->|"SMTP, after commit"| M["Brevo<br/>emails the codes"]
-  B -.->|"planned: presigned PUT<br/>straight to the bucket"| R[("Cloudflare R2<br/>pictures, files")]
-  E -.->|"planned: signs the URL<br/>(no file passes through Express)"| R
+  B -->|"presigned PUT<br/>straight to the bucket"| R[("Cloudflare R2<br/>pictures, files")]
+  E -->|"signs the URL, HEAD and DELETE<br/>(no file passes through Express)"| R
 ```
 
 Reading the diagram:
@@ -58,7 +57,7 @@ Reading the diagram:
 2. Express runs each request through **routes → middlewares → validator → controller → service → Prisma**. Only the service has business rules.
 3. Prisma talks to Neon through the **pooled** URL ([`backend/src/db/index.js`](../backend/src/db/index.js)).
 4. Emails (Brevo) are sent **after** the database commit, from [`mail.service.js`](../backend/src/services/mail.service.js).
-5. R2 (planned, UC-03 task 5 and later UC-05, UC-23): the browser uploads a file **directly** to R2 with a **presigned URL** that Express signs. The file never passes through our free Render server.
+5. R2 (UC-03 pictures; later UC-05, UC-23): the browser uploads a file **directly** to R2 with a **presigned URL** that Express signs. The file never passes through our free Render server.
 6. Not built yet: Safepay (UC-08), Agora (UC-21), AssemblyAI (UC-22), node-cron jobs (UC-16).
 
 ### The layers (the one rule to remember)
@@ -111,10 +110,12 @@ unispace/
 | [`src/app.js`](../backend/src/app.js) | Builds the Express app (json, cookies, routes, error handlers). Does not listen, so tests import it. |
 | [`src/constants.js`](../backend/src/constants.js) | Every fixed number: OTP minutes, bcrypt cost, rate limits, profile limits. Import, never repeat. |
 | [`src/db/index.js`](../backend/src/db/index.js) | The one Prisma client. |
-| [`src/routes/`](../backend/src/routes) | `auth.routes.js` wires each URL; `healthcheck.routes.js`. |
+| [`src/routes/`](../backend/src/routes) | `auth.routes.js`, `profile.routes.js`, `catalog.routes.js` wire each URL; `healthcheck.routes.js`. |
 | [`src/validators/auth.validator.js`](../backend/src/validators/auth.validator.js) | zod schemas; trim and lower-case the email. |
 | [`src/controllers/`](../backend/src/controllers) | Thin: call the service, set cookies, answer. |
 | [`src/services/auth.service.js`](../backend/src/services/auth.service.js) | All auth rules, transactions and locks. |
+| [`src/services/profile.service.js`](../backend/src/services/profile.service.js) | Profile load and save, completeness, `missingFor`, picture key checks. |
+| [`src/services/storage.service.js`](../backend/src/services/storage.service.js) | The only file that imports the AWS SDK (R2): presigned PUT and GET, `HEAD`, `DELETE`. |
 | [`src/services/mail.service.js`](../backend/src/services/mail.service.js) | The only file that knows the mail provider. |
 | [`src/middlewares/`](../backend/src/middlewares) | `auth` (requireAuth), `validate`, `rateLimit`, `error`. |
 | [`src/utils/`](../backend/src/utils) | `ApiError`, `ApiResponse`, `session.js` (JWT and cookie helpers), `normalize.js` (catalogue matching). |
@@ -242,26 +243,26 @@ Files: [`ForgotForm.js`](../frontend/src/components/auth/ForgotForm.js) and the 
 4. Wrong current password is **422** `CURRENT_PASSWORD_WRONG`, not 401, because the frontend turns every 401 into a refresh and a redirect to login.
 5. The controller **re-issues this device's cookies** with the new `tv`, so this device stays signed in while all others are signed out (within 15 minutes for access tokens).
 
-### 3.8 Profile save (UC-03, *planned: tasks 3 to 8*)
+### 3.8 Profile save (UC-03)
 
-Today only the tables, seed and constants exist. The design in [`specs/UC-03-profile-management.md`](../specs/UC-03-profile-management.md):
+Spec: [`specs/UC-03-profile-management.md`](../specs/UC-03-profile-management.md). Code: [`profile.service.js`](../backend/src/services/profile.service.js).
 
 1. `/profile/setup` or `/profile` shows one form and one Save button. `GET /api/profile/me` returns the profile (an empty shape if none), `isComplete`, `completionPercent` and what is `missing`.
 2. `PUT /api/profile/me` replaces the **whole** profile: fields, offered and wanted skill ids, course ids, availability slots. Repeating the same request gives the same result (idempotent by design).
-3. The service locks only the student's own profile row, validates, replaces the sets in one transaction and recomputes `is_complete` there. The profile row is created on the first save.
+3. The service locks only the student's own profile row (`FOR UPDATE`, filtered by `universityId` too), validates, replaces the sets in one transaction and recomputes `is_complete` there. The profile row is created on the first save. The answer is read inside the same transaction, so it is exactly what was saved.
 4. A course id from another university is **404**, the same answer as a missing id. A body `universityId` is ignored.
 5. Complete means: department, degree program, semester, at least one course, at least one offered skill. The percent counts 12 items ([`constants.js`](../backend/src/constants.js)). `missingFor(profile, feature)` tells gigs and bookings exactly what is missing.
 6. The catalogue (`GET` and `POST /api/catalog/skills` and `/courses`) uses [`normalize.js`](../backend/src/utils/normalize.js), so `C++` equals `c++` and `CS-301` equals `CS 301`. Adding an existing name returns the existing entry.
 
-### 3.9 Picture upload (UC-03, *planned: task 5*)
+### 3.9 Picture upload (UC-03, decision [0006](decisions/0006-profile-picture-presigned-put-with-head-check.md))
 
 1. The browser asks `POST /api/profile/picture-upload-url` with `{ contentType, sizeBytes }`. Express checks JPG, PNG or WebP and 5 MB or less.
 2. Express signs a **presigned PUT** for `profiles/<userId>/<uuid>.<ext>` (valid 5 minutes, length signed) and returns `{ uploadUrl, key }`. No file touches Express.
 3. The browser `PUT`s the file straight to R2. Then it saves the profile with `pictureKey`.
-4. On save, a changed key must be under the student's own prefix, and a `HEAD` request checks the object exists, is small enough and has an allowed type (before the transaction, so no lock is held during the network call).
-5. After the commit, the old object is deleted, not awaited; a failure is logged.
-6. Showing a picture uses a short-lived presigned download URL.
-7. Needs two new packages (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`) and a CORS policy on the bucket. Both need your approval first.
+4. On save, a key must match `profiles/<own id>/<uuid>.<ext>`. A changed key gets a `HEAD` request (exists, small enough, allowed type) before the transaction, so no lock is held during the network call. Under the lock the saved key is compared again: if another tab changed it meanwhile, the save is refused (400) instead of storing an unchecked key.
+5. After the commit, the old object is deleted, not awaited; a failure is logged and leaves an orphan (cleanup job is a follow-up in `PROGRESS.md`).
+6. Showing a picture uses a short-lived presigned download URL (`pictureUrl`, 5 minutes).
+7. Packages `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`; the bucket needs a CORS policy for the browser PUT; R2 uses region `auto`.
 
 ---
 
@@ -344,7 +345,7 @@ What it does **not** do: an access token already issued works until it expires (
 | resend-otp, forgot-password | 10 per IP per 15 min; 1 per 60 s per email; 5 per hour per email |
 | reset-password | 10 per IP per 15 min (the 5-attempt code lock protects each code) |
 | change-password | 20 per IP, 5 per user, per 15 min |
-| catalogue create (planned) | 20 per hour per student |
+| catalogue create (`POST /api/catalog/...`) | 20 per hour per student |
 
 - A blocked request gets the normal error shape: 429 `RATE_LIMITED`.
 - The counters are **in memory**: fine for one Render instance, and they reset on restart. At scale they move to Redis.
@@ -392,6 +393,7 @@ What it does **not** do: an access token already issued works until it expires (
 | [0003](decisions/0003-email-via-brevo.md) | Brevo SMTP chosen from `.env` (Gmail kept as fallback by config); dev-only `DEV_LOG_OTP` | Staying on Gmail; a provider HTTP SDK | Gmail did not reach university inboxes. Same Nodemailer, no new package, switch by `.env` only. |
 | [0004](decisions/0004-session-tokens-jwt-with-token-version.md) | 15-minute access and 7-day refresh JWT in httpOnly cookies; revoke with `token_version` | Stored rotating refresh tokens; server sessions; `localStorage` | One column and no read per request, so Neon can sleep. Cost: no per-device logout. |
 | [0005](decisions/0005-password-reset-in-one-call.md) | One `POST /reset-password` with email, code and new password; reuse `otp_code` | Two calls with a reset token; an emailed link | Fewer endpoints and states; same helpers as UC-01. Cost: a wrong code is found at the last step. |
+| [0006](decisions/0006-profile-picture-presigned-put-with-head-check.md) | Presigned PUT straight to R2, key checked by `HEAD` on save, old object deleted after commit | Upload through Express; presigned POST with a size policy | No file through the free Render instance, no third package. Cost: orphan files need a cleanup job later. |
 
 ### SRS decisions that shape the code ([`05-decisions.md`](srs/05-decisions.md))
 
@@ -447,6 +449,9 @@ What it does **not** do: an access token already issued works until it expires (
 - A refresh token already used stays valid until it expires or the version changes (no reuse detection).
 - A suspended student keeps API access for at most 15 minutes.
 - The per-email login limiter also counts successful logins, so ten bad attempts lock a known email for 15 minutes.
+- Uploaded pictures that are never saved, and old pictures whose delete failed, stay in R2 until a cleanup job exists.
+- A presigned PUT proves only the declared type and length; the file's real content is not inspected.
+- The signed-in app shell (sidebar and top bar) is not built yet; `/dashboard`, `/profile`, `/profile/setup` and `/settings` have a temporary header.
 - At 1 million students: Redis limiters, a stored token table for per-device sessions, a queue for email, cached settings.
 
 ---
@@ -482,10 +487,12 @@ Three Neon **branches** keep data apart: **dev**, **test**, **production**.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Provider settings. Empty means Gmail. Brevo: `smtp-relay.brevo.com`, `587`, `false`. |
 | `MAIL_FROM` | Sender address; with Brevo it must be a verified sender. |
 | `DEV_LOG_OTP`, `NODE_ENV` | Dev only: print the code in the terminal when `NODE_ENV=development` **and** `DEV_LOG_OTP=true`. Never on Render. |
+| `R2_ENDPOINT`, `R2_BUCKET` | Cloudflare R2 account endpoint and bucket name (`unispace-dev` for dev). Not checked at start-up: only picture endpoints fail without them (502). |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token. Secret; set on Render, never committed. |
 
 `src/index.js` refuses to start without `DATABASE_URL`, `OTP_SECRET`, `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`.
 
-**Planned names** (not in `.env.example` yet; added in UC-03 task 5): the Cloudflare R2 account endpoint, access key, secret and bucket name (a `unispace-dev` bucket is planned for dev). Later: Safepay, Agora, AssemblyAI keys.
+Later names: Safepay, Agora, AssemblyAI keys.
 
 ### Frontend variable names ([`frontend/.env.example`](../frontend/.env.example))
 
@@ -501,7 +508,7 @@ Three Neon **branches** keep data apart: **dev**, **test**, **production**.
 | **Render** | The Express app, all backend secrets, the production `DATABASE_URL`. Runs `prisma migrate deploy`. |
 | **Neon** | PostgreSQL with the three branches. Free tier sleeps when idle, so we never ping it. |
 | **Brevo** | Sends the email codes; sender and domain are verified there and in DNS. |
-| **Cloudflare R2** | Pictures and files (planned). Files are retained by the rules in A11. |
+| **Cloudflare R2** | Profile pictures (UC-03); later gig and session files. Files are retained by the rules in A11. |
 | **GitHub** | Code and PRs; one branch per use case: `feat/UC-XX-name`. |
 | **Your machine** | `.env` and `.env.test` (never committed). |
 

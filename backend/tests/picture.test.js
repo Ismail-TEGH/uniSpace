@@ -16,6 +16,9 @@ vi.mock('../src/services/storage.service.js', () => ({
   deleteObject: vi.fn(),
 }));
 
+// Only used by the "signer failure" test below, which loads the real storage service.
+vi.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: vi.fn() }));
+
 const resetDb = () =>
   prisma.$executeRawUnsafe(
     'TRUNCATE "skill", "course", "wallet_transaction", "wallet", "otp_code", "user_account", "university_domain", "university", "setting" CASCADE',
@@ -139,6 +142,28 @@ describe('POST /api/profile/picture-upload-url', () => {
   });
 });
 
+describe('storage service failure (real service, presigner mocked)', () => {
+  test.each([['signUpload'], ['signDownload']])(
+    '%s logs with console.error and throws 502 STORAGE_UNAVAILABLE',
+    async (fn) => {
+      const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
+      getSignedUrl.mockRejectedValue(new Error('network down'));
+      const real = await vi.importActual('../src/services/storage.service.js');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await expect(
+        real[fn]({
+          key: 'profiles/x/y.jpg',
+          contentType: 'image/png',
+          sizeBytes: 10,
+          expiresIn: 60,
+        }),
+      ).rejects.toMatchObject({ statusCode: 502, code: 'STORAGE_UNAVAILABLE' });
+      expect(error).toHaveBeenCalledTimes(1);
+      error.mockRestore();
+    },
+  );
+});
+
 describe('pictureKey on PUT /api/profile/me', () => {
   test('a valid, existing picture is saved and the object is checked once', async () => {
     const res = await asPut(ali, { pictureKey: keyOf(ali) });
@@ -164,6 +189,7 @@ describe('pictureKey on PUT /api/profile/me', () => {
     ['a path trick', (u) => `profiles/${u.id}/../${'x'.repeat(10)}.jpg`],
     ['a wrong extension', (u) => `profiles/${u.id}/11111111-1111-4111-8111-111111111111.pdf`],
     ['no file name', (u) => `profiles/${u.id}/`],
+    ['36 dashes instead of a UUID', (u) => `profiles/${u.id}/${'-'.repeat(36)}.jpg`],
   ])('%s is refused', async (_name, make) => {
     const res = await asPut(ali, { pictureKey: make(ali) });
     expect(res.status).toBe(400);
@@ -198,6 +224,33 @@ describe('pictureKey on PUT /api/profile/me', () => {
     expect(storage.deleteObject).not.toHaveBeenCalled();
   });
 
+  test('a key that another tab replaced after the unchanged-key check is refused, not saved unchecked', async () => {
+    // Tab B sends K1. At its pre-check K1 is the saved key, so HEAD is skipped. Before B takes the lock,
+    // tab A commits K2 (and would delete K1's object). B must not save K1 without a HEAD check.
+    await asPut(ali, { bio: 'before', pictureKey: keyOf(ali, 1) });
+    storage.headObject.mockClear();
+    const original = prisma.$transaction.bind(prisma);
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (fn, options) => {
+      await prisma.profile.update({
+        where: { userId: ali.id },
+        data: { pictureKey: keyOf(ali, 2) },
+      });
+      return original(fn, options);
+    });
+
+    const res = await asPut(ali, { bio: 'after', pictureKey: keyOf(ali, 1) });
+    spy.mockRestore();
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields).toHaveProperty('pictureKey');
+    expect(storage.headObject).not.toHaveBeenCalled();
+    const profile = await prisma.profile.findUnique({ where: { userId: ali.id } });
+    expect(profile.pictureKey).toBe(keyOf(ali, 2));
+    expect(profile.bio).toBe('before');
+    await settle();
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+  });
+
   test('a HEAD network error gives 502 STORAGE_UNAVAILABLE and saves nothing', async () => {
     storage.headObject.mockRejectedValue(
       new ApiError(502, 'STORAGE_UNAVAILABLE', 'File storage is not reachable right now'),
@@ -206,6 +259,19 @@ describe('pictureKey on PUT /api/profile/me', () => {
     expect(res.status).toBe(502);
     expect(res.body.error.code).toBe('STORAGE_UNAVAILABLE');
     expect(await prisma.profile.count()).toBe(0);
+  });
+});
+
+describe('the save is scoped to the token university (decision A6)', () => {
+  test('a token with the right user but another universityId changes nothing', async () => {
+    await asPut(ali, { bio: 'before' });
+    const stranger = { ...ali, universityId: sara.universityId };
+    const res = await asPut(stranger, { bio: 'hijacked', pictureKey: keyOf(ali, 1) });
+    expect(res.status).toBe(404);
+    const profile = await prisma.profile.findUnique({ where: { userId: ali.id } });
+    expect(profile.bio).toBe('before');
+    expect(profile.pictureKey).toBeNull();
+    expect(profile.universityId).toBe(ali.universityId);
   });
 });
 

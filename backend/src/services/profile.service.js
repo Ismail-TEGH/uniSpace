@@ -73,8 +73,9 @@ export function missingFor(view, feature) {
 }
 
 // Reads the caller's own profile into the view shape. Also filtered by universityId (decision A6).
-export async function loadProfile(userId, universityId) {
-  const row = await prisma.profile.findFirst({
+// `db` is the shared client, or a transaction client when the read must see the data this save just wrote.
+export async function loadProfile(userId, universityId, db = prisma) {
+  const row = await db.profile.findFirst({
     where: { userId, universityId },
     include: {
       userSkills: { select: { kind: true, skill: { select: { id: true, name: true } } } },
@@ -124,13 +125,15 @@ async function pictureUrlFor(pictureKey) {
       expiresIn: PICTURE_RULES.downloadUrlSeconds,
     });
   } catch {
+    // Not swallowed: storage.signDownload already logged it with console.error.
     return null;
   }
 }
 
 // What GET and PUT send back: the profile plus the numbers the screens need.
-export async function getProfile(userId, universityId) {
-  const { exists, isComplete, ...profile } = await loadProfile(userId, universityId);
+// `view` is what loadProfile returned, so PUT answers with exactly what it saved.
+async function buildProfileResponse(view) {
+  const { exists, isComplete, ...profile } = view;
   return {
     profile: { ...profile, pictureUrl: await pictureUrlFor(profile.pictureKey) },
     isComplete,
@@ -142,6 +145,10 @@ export async function getProfile(userId, universityId) {
       BARTER: missingFor(profile, 'BARTER'),
     },
   };
+}
+
+export async function getProfile(userId, universityId) {
+  return buildProfileResponse(await loadProfile(userId, universityId));
 }
 
 const overlapError = () =>
@@ -178,7 +185,8 @@ export async function createPictureUpload(userId, { contentType, sizeBytes }) {
 // A key is accepted only if it is one this student could have been given: profiles/<own id>/<uuid>.<ext>.
 // This stops anybody from pointing their profile at somebody else's file.
 function assertOwnKey(userId, key) {
-  const own = new RegExp(`^profiles/${userId}/[0-9a-f-]{36}\\.(jpg|png|webp)$`);
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  const own = new RegExp(`^profiles/${userId}/${uuid}\\.(jpg|png|webp)$`);
   if (!own.test(key)) throw pictureError('Picture does not belong to this account');
 }
 
@@ -197,38 +205,50 @@ export async function saveProfile(userId, universityId, input) {
 
   // Before the transaction, so no database lock is held while we wait for R2. An unchanged key was
   // checked when it was first saved, so it is not checked again.
+  let headChecked = false;
   if (input.pictureKey) {
     assertOwnKey(userId, input.pictureKey);
-    const saved = await prisma.profile.findFirst({
+    const stored = await prisma.profile.findFirst({
       where: { userId, universityId },
       select: { pictureKey: true },
     });
-    if (saved?.pictureKey !== input.pictureKey) await assertPictureStored(input.pictureKey);
+    if (stored?.pictureKey !== input.pictureKey) {
+      await assertPictureStored(input.pictureKey);
+      headChecked = true;
+    }
   }
 
   let oldPictureKey = null;
+  let saved;
   try {
-    await prisma.$transaction(
+    saved = await prisma.$transaction(
       async (tx) => {
         // The first save has no row to lock, so create it if it is missing (a no-op if two tabs race),
         // then lock it. A second save of the same student waits here until the first one commits.
         await tx.profile.createMany({ data: [{ userId, universityId }], skipDuplicates: true });
-        await tx.$queryRaw`SELECT user_id FROM profile WHERE user_id = ${userId}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT user_id FROM profile WHERE user_id = ${userId}::uuid AND university_id = ${universityId}::uuid FOR UPDATE`;
         // Read under the lock, so the object we delete later is the one this save really replaced.
-        const current = await tx.profile.findUnique({
-          where: { userId },
+        const current = await tx.profile.findFirst({
+          where: { userId, universityId },
           select: { pictureKey: true },
         });
+        if (!current) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
         oldPictureKey = current.pictureKey;
 
+        // The "unchanged key" shortcut above was decided before the lock. If another tab changed the key
+        // meanwhile (and deleted the old object), this key was never checked: refuse instead of saving it.
+        if (input.pictureKey && input.pictureKey !== current.pictureKey && !headChecked)
+          throw pictureError('Picture changed in another tab, please upload it again');
+
         // An id that does not exist, or a course of another university, is the same 404 (isolation).
+        // One connection runs one query at a time, so these are plain sequential awaits.
         const skillIds = [...input.offeredSkillIds, ...input.wantedSkillIds];
-        const [skillCount, courseCount] = await Promise.all([
-          skillIds.length ? tx.skill.count({ where: { id: { in: skillIds } } }) : 0,
-          input.courseIds.length
-            ? tx.course.count({ where: { id: { in: input.courseIds }, universityId } })
-            : 0,
-        ]);
+        const skillCount = skillIds.length
+          ? await tx.skill.count({ where: { id: { in: skillIds } } })
+          : 0;
+        const courseCount = input.courseIds.length
+          ? await tx.course.count({ where: { id: { in: input.courseIds }, universityId } })
+          : 0;
         if (skillCount !== skillIds.length)
           throw new ApiError(404, 'NOT_FOUND', 'A selected skill was not found');
         if (courseCount !== input.courseIds.length)
@@ -240,8 +260,8 @@ export async function saveProfile(userId, universityId, input) {
           wantedSkills: input.wantedSkillIds,
           courses: input.courseIds,
         });
-        await tx.profile.update({
-          where: { userId },
+        await tx.profile.updateMany({
+          where: { userId, universityId },
           data: {
             department: input.department,
             degreeProgram: input.degreeProgram,
@@ -255,11 +275,9 @@ export async function saveProfile(userId, universityId, input) {
           },
         });
 
-        await Promise.all([
-          tx.userSkill.deleteMany({ where: { userId } }),
-          tx.userCourse.deleteMany({ where: { userId } }),
-          tx.availability.deleteMany({ where: { userId } }),
-        ]);
+        await tx.userSkill.deleteMany({ where: { userId, universityId } });
+        await tx.userCourse.deleteMany({ where: { userId, universityId } });
+        await tx.availability.deleteMany({ where: { userId, universityId } });
         await tx.userSkill.createMany({
           data: [
             ...input.offeredSkillIds.map((skillId) => ({
@@ -288,6 +306,9 @@ export async function saveProfile(userId, universityId, input) {
             endMinute: slot.endMinute,
           })),
         });
+        // Read back inside the transaction (still under the lock), so the answer is exactly what was saved
+        // even if another tab saves right after the commit.
+        return loadProfile(userId, universityId, tx);
       },
       // Neon can be slow to wake, and this transaction makes about ten queries.
       { timeout: 15000, maxWait: 15000 },
@@ -306,5 +327,5 @@ export async function saveProfile(userId, universityId, input) {
       .catch((error) => console.error('Could not delete old picture', oldPictureKey, error));
   }
 
-  return getProfile(userId, universityId);
+  return buildProfileResponse(saved);
 }
