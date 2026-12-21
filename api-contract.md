@@ -263,7 +263,7 @@ Auth: `access` cookie, student only
 - `isComplete` is the stored flag: department, degree program, semester, at least one course and one offered skill.
 - `missing`: item names still empty. `PROFILE` lists the five required items; the other keys list what each action needs (`TUTORING_GIG`: `courses`, `availability`; `FREELANCE_GIG` and `BARTER`: `skillsOffered`).
 - `availability`: `day` 1 (Monday) to 7, `start` and `end` as `HH:MM` in Pakistan time (`Asia/Karachi`); `24:00` is only an end. Sorted by day, then start. Skills sorted by name, courses by code.
-- `pictureKey` is the stored object key. `pictureUrl` is always `null` until the picture upload (task 5) adds a short-lived download URL.
+- `pictureKey` is the stored object key. `pictureUrl` is a presigned download URL valid for 5 minutes, or `null` when there is no picture or signing failed (the failure is logged and the rest of the profile still loads). Ask again for a fresh URL after it expires.
 Errors:
 | Status | `error.code` | When |
 |---|---|---|
@@ -285,7 +285,8 @@ Request (every field is optional; the save **replaces the whole profile**, so a 
 }
 ```
 - `department`, `degreeProgram`: 2 to 100 characters after trimming (blank clears). `semester`: whole number 1 to 12 (or `null`). `bio`, `teachingApproach`: up to 500 characters. `interests`, `strengths`: up to 10 items of 1 to 30 characters. `offeredSkillIds`, `wantedSkillIds`, `courseIds`: up to 15 UUIDs each, no repeats; a skill cannot be in both skill lists. `availability`: up to 28 slots; `start` before `end` on the same day, both on 30-minute steps; slots on one day may touch but not overlap.
-- `pictureKey` is only stored in this version (any text up to 200 characters). The `profiles/<userId>/` prefix check and the object check come with the picture upload (task 5).
+- `pictureKey` (or `null` to remove the picture) must be a key from `POST /api/profile/picture-upload-url` for **this** account: `profiles/<your userId>/<uuid>.jpg|png|webp`, otherwise 400 on `pictureKey`. When the key differs from the saved one, the server first asks R2 about the object (`HEAD`): it must exist, be 5 MB or less and be a JPG, PNG or WebP, otherwise 400 on `pictureKey` and nothing is saved. A key equal to the saved one is not checked again. If R2 cannot be reached, 502 `STORAGE_UNAVAILABLE` and nothing is saved.
+- When a save replaces or removes the picture, the old R2 object is deleted after the save, in the background. If that delete fails it is only logged; the response is still 200.
 - A `userId` or `universityId` in the body is ignored.
 200 data: the same as `GET /api/profile/me` (the saved profile, `isComplete`, `completionPercent`, `missing`)
 Errors:
@@ -295,8 +296,30 @@ Errors:
 | 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
 | 403 | `FORBIDDEN` | the account is the Central Admin |
 | 404 | `NOT_FOUND` | a skill id does not exist, or a course id does not exist or belongs to another university (the same answer for both). Nothing is saved |
+| 502 | `STORAGE_UNAVAILABLE` | a new `pictureKey` was sent and R2 could not be reached for the check. Nothing is saved |
 Notes: safe to repeat (the same body twice gives the same result). The first save creates the profile. Two saves from two tabs run one after the other (the profile row is locked). `isComplete` is recomputed in the same transaction on every save.
 Screens: `profile-setup-step-3-of-3` ("Save & Continue"), `my-profile` (edit)
+
+### POST /api/profile/picture-upload-url  (UC-03)
+Auth: `access` cookie, student only
+Request: `{ "contentType": "image/jpeg", "sizeBytes": 1048576 }`
+- `contentType`: `image/jpeg`, `image/png` or `image/webp`. `sizeBytes`: whole number, 1 to 5 242 880 (5 MB).
+200 data:
+```json
+{ "uploadUrl": "https://<account>.r2.cloudflarestorage.com/<bucket>/profiles/<userId>/<uuid>.jpg?X-Amz-...", "key": "profiles/<userId>/<uuid>.jpg", "expiresInSeconds": 300 }
+```
+- The browser then sends `PUT <uploadUrl>` with the file as the body and **exactly** the same `Content-Type` header (no cookies; this goes to R2, not to our API). The type and the length are signed, so R2 refuses anything else (403). The URL works for 5 minutes.
+- Then send `key` as `pictureKey` in `PUT /api/profile/me`. Nothing is stored in our database until that save.
+- The key is always under the caller's own `profiles/<userId>/` prefix.
+Errors:
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | wrong `contentType`, `sizeBytes` over 5 MB, zero or not a whole number; `error.fields` names `contentType` or `sizeBytes` |
+| 401 | `UNAUTHORIZED` | no or invalid `access` cookie |
+| 403 | `FORBIDDEN` | the account is the Central Admin |
+| 502 | `STORAGE_UNAVAILABLE` | the URL could not be signed (logged with `console.error`) |
+Notes: the bucket needs a CORS rule that allows `PUT` with the `Content-Type` header from the frontend origin. A picture that is uploaded but never saved stays in R2 (see the orphan follow-up in `PROGRESS.md`).
+Screens: `profile-setup-step-3-of-3` (picture uploader), `my-profile`
 
 ### GET /api/healthcheck  (Task 0)
 Auth: none

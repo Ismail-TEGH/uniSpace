@@ -7,6 +7,11 @@ export const getMyProfile = async (req, res) => {
   res.status(200).json(new ApiResponse(200, data, 'Profile'));
 };
 
+export const getPictureUploadUrl = async (req, res) => {
+  const data = await profileService.createPictureUpload(req.user.id, req.body);
+  res.status(200).json(new ApiResponse(200, data, 'Upload URL'));
+};
+
 export const saveMyProfile = async (req, res) => {
   const data = await profileService.saveProfile(req.user.id, req.user.universityId, req.body);
   res.status(200).json(new ApiResponse(200, data, 'Profile saved'));

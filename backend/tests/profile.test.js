@@ -1,12 +1,21 @@
 // UC-03 task 4: GET and PUT /api/profile/me, the completeness rule, the percentage and missingFor.
 // Sessions are made by signing an access token directly, so no login or email is involved.
-import { afterAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import prisma from '../src/db/index.js';
 import { PROFILE_LIMITS } from '../src/constants.js';
 import { missingFor } from '../src/services/profile.service.js';
 import { signAccessToken } from '../src/utils/session.js';
+
+// R2 is never called in tests. Every picture here "exists" and is a valid 1 MB PNG; picture.test.js covers the rest.
+vi.mock('../src/services/storage.service.js', () => ({
+  signUpload: vi.fn(),
+  signDownload: vi.fn(async () => 'https://r2.test/signed'),
+  headObject: vi.fn(async () => ({ contentType: 'image/png', sizeBytes: 1024 * 1024 })),
+  deleteObject: vi.fn(async () => {}),
+}));
+const pictureKeyOf = (user) => `profiles/${user.id}/11111111-1111-4111-8111-111111111111.png`;
 
 const resetDb = () =>
   prisma.$executeRawUnsafe(
@@ -147,7 +156,7 @@ describe('completeness rule', () => {
       teachingApproach: 'Examples first',
       wantedSkillIds: [java.id],
       availability: [{ day: 1, start: '16:00', end: '18:00' }],
-      pictureKey: `profiles/${ali.id}/a.png`,
+      pictureKey: pictureKeyOf(ali),
     });
     expect(res.body.data.isComplete).toBe(false);
   });
@@ -183,7 +192,7 @@ describe('completion percent', () => {
       teachingApproach: 'Examples',
       availability: [{ day: 2, start: '10:00', end: '11:00' }],
       wantedSkillIds: [java.id],
-      pictureKey: `profiles/${ali.id}/a.png`,
+      pictureKey: pictureKeyOf(ali),
     });
     expect(res.body.data.completionPercent).toBe(100);
   });

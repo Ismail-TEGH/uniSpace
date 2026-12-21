@@ -2,7 +2,21 @@
 // returns cleaned values (trimmed, blank text becomes null, times become minutes since midnight).
 // Rules that need the database (do the ids exist?) or the whole slot list (overlap) live in the service.
 import { z } from 'zod';
-import { AVAILABILITY_RULES, PROFILE_LIMITS } from '../constants.js';
+import {
+  AVAILABILITY_RULES,
+  PICTURE_CONTENT_TYPES,
+  PICTURE_RULES,
+  PROFILE_LIMITS,
+} from '../constants.js';
+
+// POST /api/profile/picture-upload-url: what the browser says it is about to upload.
+export const pictureUploadSchema = z.object({
+  contentType: z.enum(PICTURE_CONTENT_TYPES, 'Picture must be a JPG, PNG or WebP image'),
+  sizeBytes: z
+    .int('Size must be a whole number of bytes')
+    .min(1, 'The file is empty')
+    .max(PICTURE_RULES.maxBytes, 'Picture must be 5 MB or less'),
+});
 
 // Optional text: blank or missing means "cleared" (null). Otherwise it must fit min..max.
 const optionalText = (label, { min = 0, max }) =>
@@ -115,7 +129,7 @@ export const saveProfileSchema = z
         `At most ${PROFILE_LIMITS.availabilityMaxSlots} slots`,
       )
       .default([]),
-    // Only stored in this task. Task 5 adds the prefix check and the HEAD check against R2.
+    // The prefix check (needs the user id) and the HEAD check against R2 live in the service.
     pictureKey: z
       .string('Picture key must be text')
       .trim()

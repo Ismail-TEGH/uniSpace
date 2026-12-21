@@ -1,8 +1,16 @@
 // Business rules for the student's own profile (UC-03). The profile is always the token's own:
 // userId and universityId come from the access token, never from the request.
+import { randomUUID } from 'node:crypto';
 import prisma from '../db/index.js';
 import ApiError from '../utils/ApiError.js';
-import { FEATURE_REQUIREMENTS, PROFILE_ITEMS, REQUIRED_PROFILE_ITEMS } from '../constants.js';
+import * as storage from './storage.service.js';
+import {
+  FEATURE_REQUIREMENTS,
+  PICTURE_CONTENT_TYPES,
+  PICTURE_RULES,
+  PROFILE_ITEMS,
+  REQUIRED_PROFILE_ITEMS,
+} from '../constants.js';
 
 const pad = (number) => String(number).padStart(2, '0');
 // 990 -> "16:30". The end of a slot may be 1440, which is shown as "24:00".
@@ -106,11 +114,25 @@ export async function loadProfile(userId, universityId) {
   };
 }
 
+// A short-lived download URL for the picture. If signing fails (already logged by the storage service),
+// the profile still loads, just without a picture.
+async function pictureUrlFor(pictureKey) {
+  if (!pictureKey) return null;
+  try {
+    return await storage.signDownload({
+      key: pictureKey,
+      expiresIn: PICTURE_RULES.downloadUrlSeconds,
+    });
+  } catch {
+    return null;
+  }
+}
+
 // What GET and PUT send back: the profile plus the numbers the screens need.
 export async function getProfile(userId, universityId) {
   const { exists, isComplete, ...profile } = await loadProfile(userId, universityId);
   return {
-    profile: { ...profile, pictureUrl: null }, // task 5 signs a short-lived download URL for pictureKey
+    profile: { ...profile, pictureUrl: await pictureUrlFor(profile.pictureKey) },
     isComplete,
     completionPercent: computeCompletionPercent(profile),
     missing: {
@@ -136,10 +158,55 @@ function assertNoOverlap(slots) {
   }
 }
 
+const pictureError = (message) =>
+  new ApiError(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields', {
+    pictureKey: message,
+  });
+
+// POST /api/profile/picture-upload-url: a presigned PUT for a new object under the student's own prefix.
+export async function createPictureUpload(userId, { contentType, sizeBytes }) {
+  const key = `profiles/${userId}/${randomUUID()}.${PICTURE_RULES.extensions[contentType]}`;
+  const uploadUrl = await storage.signUpload({
+    key,
+    contentType,
+    sizeBytes,
+    expiresIn: PICTURE_RULES.uploadUrlSeconds,
+  });
+  return { uploadUrl, key, expiresInSeconds: PICTURE_RULES.uploadUrlSeconds };
+}
+
+// A key is accepted only if it is one this student could have been given: profiles/<own id>/<uuid>.<ext>.
+// This stops anybody from pointing their profile at somebody else's file.
+function assertOwnKey(userId, key) {
+  const own = new RegExp(`^profiles/${userId}/[0-9a-f-]{36}\\.(jpg|png|webp)$`);
+  if (!own.test(key)) throw pictureError('Picture does not belong to this account');
+}
+
+// The file must really be in R2, 5 MB or less, and a JPG, PNG or WebP (the signed PUT is not the last word).
+async function assertPictureStored(key) {
+  const head = await storage.headObject(key);
+  if (!head) throw pictureError('Picture was not uploaded');
+  if (head.sizeBytes > PICTURE_RULES.maxBytes) throw pictureError('Picture must be 5 MB or less');
+  if (!PICTURE_CONTENT_TYPES.includes(head.contentType))
+    throw pictureError('Picture must be a JPG, PNG or WebP image');
+}
+
 // Replaces the whole profile in one transaction. Sending the same body twice leaves the same rows.
 export async function saveProfile(userId, universityId, input) {
   assertNoOverlap(input.availability);
 
+  // Before the transaction, so no database lock is held while we wait for R2. An unchanged key was
+  // checked when it was first saved, so it is not checked again.
+  if (input.pictureKey) {
+    assertOwnKey(userId, input.pictureKey);
+    const saved = await prisma.profile.findFirst({
+      where: { userId, universityId },
+      select: { pictureKey: true },
+    });
+    if (saved?.pictureKey !== input.pictureKey) await assertPictureStored(input.pictureKey);
+  }
+
+  let oldPictureKey = null;
   try {
     await prisma.$transaction(
       async (tx) => {
@@ -147,6 +214,12 @@ export async function saveProfile(userId, universityId, input) {
         // then lock it. A second save of the same student waits here until the first one commits.
         await tx.profile.createMany({ data: [{ userId, universityId }], skipDuplicates: true });
         await tx.$queryRaw`SELECT user_id FROM profile WHERE user_id = ${userId}::uuid FOR UPDATE`;
+        // Read under the lock, so the object we delete later is the one this save really replaced.
+        const current = await tx.profile.findUnique({
+          where: { userId },
+          select: { pictureKey: true },
+        });
+        oldPictureKey = current.pictureKey;
 
         // An id that does not exist, or a course of another university, is the same 404 (isolation).
         const skillIds = [...input.offeredSkillIds, ...input.wantedSkillIds];
@@ -224,6 +297,13 @@ export async function saveProfile(userId, universityId, input) {
     if (/ex_availability_overlap/.test(`${error.message} ${JSON.stringify(error.meta ?? {})}`))
       throw overlapError();
     throw error;
+  }
+
+  // After the commit, and not awaited: a failed delete only leaves an orphan file, it never fails the save.
+  if (oldPictureKey && oldPictureKey !== input.pictureKey) {
+    storage
+      .deleteObject(oldPictureKey)
+      .catch((error) => console.error('Could not delete old picture', oldPictureKey, error));
   }
 
   return getProfile(userId, universityId);

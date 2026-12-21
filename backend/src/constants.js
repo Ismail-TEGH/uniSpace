@@ -76,10 +76,12 @@ export const AVAILABILITY_RULES = Object.freeze({
   timeZone: 'Asia/Karachi', // slots are a weekly template in Pakistan time
 });
 export const PICTURE_RULES = Object.freeze({
-  contentTypes: Object.freeze(['image/jpeg', 'image/png', 'image/webp']),
+  extensions: Object.freeze({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }),
   maxBytes: 5 * 1024 * 1024, // 5 MB
-  uploadUrlSeconds: 300, // presigned URL lifetime (task 5)
+  uploadUrlSeconds: 300, // presigned upload URL lifetime
+  downloadUrlSeconds: 300, // presigned picture URL lifetime
 });
+export const PICTURE_CONTENT_TYPES = Object.freeze(Object.keys(PICTURE_RULES.extensions));
 // The 12 items behind completionPercent (each filled item counts once).
 export const PROFILE_ITEMS = Object.freeze([
   'picture',
