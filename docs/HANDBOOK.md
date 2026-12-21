@@ -131,10 +131,10 @@ unispace/
 | [`next.config.mjs`](../frontend/next.config.mjs) | The `/api` rewrite to `BACKEND_URL`. |
 | [`src/lib/api.js`](../frontend/src/lib/api.js) | The **only** place that calls the backend. Unwraps `data`, throws `ApiError`, refreshes once on 401. |
 | `src/app/(auth)/` | register, verify-email, login, forgot-password pages. |
-| `src/app/(app)/` | Signed-in pages: temporary `/dashboard`, `/settings/password`. |
+| `src/app/(app)/` | Signed-in pages: temporary `/dashboard`, `/settings`, `/profile`, `/profile/setup`. |
 | `src/components/auth/` | The forms (own the state) and heroes. `forgot/` holds the four steps. |
 | `src/components/ui/` | Shared: `Button`, `Input`, `Card`, `Notice`. |
-| `src/components/settings/` | `ChangePasswordForm`. |
+| `src/components/settings/` | `AccountCard`, `ChangePasswordForm`, `LogoutCard`. |
 | `src/app/globals.css`, `layout.js` | Design tokens (`@theme`) and fonts. |
 
 A **page only composes components**. The form component next to it holds state and calls `apiFetch`.

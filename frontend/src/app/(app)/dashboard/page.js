@@ -93,7 +93,7 @@ export default function DashboardPage() {
               </div>
             </dl>
             {user.role === "STUDENT" && <ProfileReminder />}
-            <Link href="/settings/password" className="text-center text-sm font-semibold text-blue hover:underline">Change password</Link>
+            <Link href="/settings" className="text-center text-sm font-semibold text-blue hover:underline">Settings</Link>
             <Button type="button" onClick={onLogout} loading={loggingOut} loadingText="Logging out…">Log Out</Button>
           </>
         )}

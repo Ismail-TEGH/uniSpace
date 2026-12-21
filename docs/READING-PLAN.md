@@ -114,7 +114,7 @@ A page only composes; the logic is in the form component next to it. Read the fo
 | `frontend/src/app/(auth)/login/page.js` | Login page. | SKIP |
 | `frontend/src/app/(auth)/forgot-password/page.js` | Forgot-password page. | SKIP |
 | `frontend/src/app/(app)/dashboard/page.js` | TEMPORARY page to try login, refresh and logout end to end. | SKIM |
-| `frontend/src/app/(app)/settings/password/page.js` | TEMPORARY page that hosts the change-password form. | SKIP |
+| `frontend/src/app/(app)/settings/page.js` | TEMPORARY-shell Settings page: account card, change-password form, log out. | SKIP |
 | `frontend/src/app/page.js` | Placeholder home page. | SKIP |
 
 ## 6. Tests (read after the code they test; SKIM unless noted)

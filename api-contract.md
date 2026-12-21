@@ -189,7 +189,7 @@ Errors:
 | 422 | `SAME_PASSWORD` | the new password equals the current one (nothing changes) |
 | 429 | `RATE_LIMITED` | more than 20 requests in 15 minutes from one IP, or more than 5 in 15 minutes for the signed-in user |
 Notes: limits are counted in memory and reset when the server restarts.
-Screens: password card of `settings` (minimal `/settings/password` page)
+Screens: password card of `settings` (the `/settings` page)
 
 ### GET /api/catalog/skills  (UC-03)
 Auth: `access` cookie, student only
