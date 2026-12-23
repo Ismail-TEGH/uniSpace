@@ -87,7 +87,7 @@ export default function ChangePasswordForm() {
       {notice && <Notice kind={notice.kind} title={notice.title}>{notice.text}</Notice>}
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Input
             id="cp-current"
             label="Current password"

@@ -42,7 +42,7 @@ function rowProblems(value) {
   });
 }
 
-const SELECT = "h-11 min-w-0 rounded-control border border-line-strong bg-surface px-3 text-[15px] outline-none focus:border-blue focus:ring-2 focus:ring-blue/20";
+const SELECT = "h-11 min-w-0 rounded-control border border-line-strong bg-surface px-3 text-base outline-none focus:border-blue focus:ring-2 focus:ring-blue/20 sm:text-[15px]";
 
 export default function AvailabilityEditor({ value, onChange, max = 28, error }) {
   const problems = rowProblems(value);
@@ -73,7 +73,7 @@ export default function AvailabilityEditor({ value, onChange, max = 28, error })
       {value.map((slot, i) => (
         <div key={i}>
           <div className="grid grid-cols-2 items-center gap-2.5 sm:grid-cols-[1.2fr_1fr_1fr_44px]">
-            <select aria-label={`Day, slot ${i + 1}`} value={slot.day} onChange={(e) => change(i, { day: Number(e.target.value) })} className={`${SELECT} col-span-2 sm:col-span-1`}>
+            <select aria-label={`Day, slot ${i + 1}`} value={slot.day} onChange={(e) => change(i, { day: Number(e.target.value) })} className={`${SELECT} col-span-2 col-start-1 row-start-1 mr-[54px] sm:col-span-1 sm:col-start-auto sm:row-start-auto sm:mr-0`}>
               {DAYS.map((name, d) => (
                 <option key={name} value={d + 1}>
                   {name}
@@ -90,7 +90,7 @@ export default function AvailabilityEditor({ value, onChange, max = 28, error })
             <select aria-label={`End time, slot ${i + 1}`} value={slot.end} onChange={(e) => change(i, { end: e.target.value })} className={SELECT}>
               {END_TIMES.map((t) => (
                 <option key={t} value={t}>
-                  {t === "24:00" ? "12:00 AM (midnight)" : label(t)}
+                  {t === "24:00" ? "Midnight" : label(t)}
                 </option>
               ))}
             </select>
@@ -98,7 +98,7 @@ export default function AvailabilityEditor({ value, onChange, max = 28, error })
               type="button"
               onClick={() => onChange(value.filter((_, j) => j !== i))}
               aria-label={`Remove slot ${i + 1}`}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-control border border-line bg-surface text-slate-500 hover:text-navy"
+              className="col-start-2 row-start-1 flex h-11 w-11 cursor-pointer justify-self-end sm:col-start-auto sm:row-start-auto items-center justify-center rounded-control border border-line bg-surface text-slate-500 hover:text-navy"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />

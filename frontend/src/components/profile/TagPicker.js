@@ -147,7 +147,7 @@ export default function TagPicker({ id, kind, label, required, hint, placeholder
           {value.map((item) => (
             <span key={item.id} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-soft px-2.5 py-1.5 text-[13px] font-semibold text-navy">
               {text(item)}
-              <button type="button" onClick={() => remove(item.id)} aria-label={`Remove ${text(item)}`} className="flex cursor-pointer text-blue-strong hover:text-navy">
+              <button type="button" onClick={() => remove(item.id)} aria-label={`Remove ${text(item)}`} className="-m-[9px] flex cursor-pointer p-[9px] text-blue-strong hover:text-navy">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M18 6 6 18M6 6l12 12" />
                 </svg>
@@ -174,7 +174,7 @@ export default function TagPicker({ id, kind, label, required, hint, placeholder
               aria-invalid={error ? "true" : undefined}
               aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
               maxLength={50}
-              className="min-w-[120px] flex-[1_1_160px] bg-transparent text-sm text-ink outline-none placeholder:text-slate-400"
+              className="min-w-[120px] flex-[1_1_160px] bg-transparent text-base text-ink outline-none placeholder:text-slate-400 sm:text-sm"
             />
           )}
         </div>
@@ -226,7 +226,7 @@ export default function TagPicker({ id, kind, label, required, hint, placeholder
                 onChange={(e) => setNewCode(e.target.value)}
                 placeholder="Code, e.g. CS-301"
                 maxLength={20}
-                className="h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-sm outline-none focus:border-blue focus:ring-2 focus:ring-blue/20"
+                className="h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-base outline-none focus:border-blue focus:ring-2 focus:ring-blue/20 sm:text-sm"
               />
               {addErrors.code && <div className="mt-1 text-[13px] text-danger">{addErrors.code}</div>}
             </div>
@@ -237,7 +237,7 @@ export default function TagPicker({ id, kind, label, required, hint, placeholder
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Course name"
                 maxLength={100}
-                className="h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-sm outline-none focus:border-blue focus:ring-2 focus:ring-blue/20"
+                className="h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-base outline-none focus:border-blue focus:ring-2 focus:ring-blue/20 sm:text-sm"
               />
               {addErrors.name && <div className="mt-1 text-[13px] text-danger">{addErrors.name}</div>}
             </div>
