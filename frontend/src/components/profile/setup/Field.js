@@ -2,7 +2,7 @@
 // and error lines, and the class of a plain text control (input, select, textarea).
 
 export function controlClass(error) {
-  return `w-full rounded-control border px-3.5 text-[15px] outline-none focus:ring-2 ${
+  return `w-full rounded-control border px-3.5 text-base sm:text-[15px] outline-none focus:ring-2 ${
     error ? "border-danger-strong bg-danger-soft/30 focus:ring-danger-strong/20" : "border-line-strong bg-surface focus:border-blue focus:ring-blue/20"
   }`;
 }
